@@ -309,6 +309,8 @@ class StoreController extends Controller
                 'status'=>'pending','currency'=>'NGN','subtotal'=>$subtotal,
                 'shipping_fee'=>$shippingPaidOnline,
                 'delivery_fee_on_arrival'=>$deliveryFeeOnArrival,
+                'veyora_waybill_number'=>app(\App\Services\WaybillNumber::class)->generate(),
+                'delivery_fee_collection_status'=>$deliveryFeeOnArrival > 0 ? 'pending' : 'not_due',
                 'total'=>$total,
                 'shipping_name'=>$data['shipping_name'],'shipping_phone'=>$data['shipping_phone'],
                 'shipping_address'=>$data['shipping_address'],'shipping_city'=>$data['shipping_city'],
