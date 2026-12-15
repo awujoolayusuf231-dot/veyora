@@ -48,7 +48,9 @@ class StoreController extends Controller
     {
         $data = $request->validate([
             'quantity'=>['required','integer','min:1','max:20'],
-            'variant_id'=>['nullable','string','max:200'],\n            'manual_options'=>['nullable','array'],\n            'manual_options.*'=>['string','max:120'],
+            'variant_id'=>['nullable','string','max:200'],
+            'manual_options'=>['nullable','array'],
+            'manual_options.*'=>['string','max:120'],
         ]);
         $rows = $db->select('products', [
             'select'=>'id,supplier_id,name,slug,price,currency,image_url,stock_quantity,origin_country,shipping_info,shipping_fee_ngn,source_provider,source_product_id,source_origin_country_code,source_variant_data,manual_variants,gallery_images',
@@ -74,10 +76,21 @@ class StoreController extends Controller
             if ((int) ($selectedVariant['stock'] ?? 0) < (int) $data['quantity']) {
                 return back()->withErrors(['cart'=>'The selected option does not have enough stock. Please choose another option or reduce the quantity.']);
             }
-        } elseif ((int) ($product['stock_quantity'] ?? 0) < (int) $data['quantity']) {
-            return back()->withErrors(['cart'=>'There is not enough stock available.']);
+        } else {
+            if ((int) ($product['stock_quantity'] ?? 0) < (int) $data['quantity']) return back()->withErrors(['cart'=>'There is not enough stock available.']);
+            $manualGroups = $product['manual_variants'] ?? [];
+            if (is_string($manualGroups)) $manualGroups = json_decode($manualGroups, true) ?: [];
+            $chosen = $request->input('manual_options', []);
+            foreach ($manualGroups as $group) {
+                $groupName = (string) ($group['name'] ?? '');
+                $choice = (string) ($chosen[$groupName] ?? '');
+                if ($choice === '' || !in_array($choice, $group['options'] ?? [], true)) return back()->withErrors(['cart'=>'Choose a valid '.($groupName ?: 'product').' option.']);
+                $selectedVariant = $selectedVariant ?? [];
+                $selectedVariant[$groupName] = $choice;
+            }
         }
 
+        if (is_array($selectedVariant) && !isset($selectedVariant['id'])) $variantId = 'manual-'.substr(hash('sha256', json_encode($selectedVariant)), 0, 12);
         $cart = session('cart', []);
         $cartKey = $id.($variantId ? ':'.$variantId : '');
         $existingQuantity = (int) ($cart[$cartKey]['quantity'] ?? 0);
