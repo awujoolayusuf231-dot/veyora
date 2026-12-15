@@ -4,7 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\CJdropshipping;
 use App\Services\CurrencyRates;
-use App\Services\Paystack;
+use App\Services\Payments\PaymentGatewayInterface;
 use App\Services\SupabaseData;
 use App\Services\ShippingQuote;
 use Illuminate\Http\Request;
@@ -358,7 +358,7 @@ class StoreController extends Controller
 
                 $email = (string)($session['user']['email'] ?? '');
                 if ($email === '') throw new RuntimeException('Your account does not have an email address for payment.');
-                $payment = app(Paystack::class)->initialize($email, (int)round(((float)$order['total'])*100), (string)$order['payment_reference'], [
+                $payment = app(PaymentGatewayInterface::class)->initialize($email, (int)round(((float)$order['total'])*100), (string)$order['payment_reference'], [
                     'order_id'=>$order['id'],'order_number'=>$order['order_number'],'customer_id'=>$session['user']['id'],
                 ]);
                 $db->adminUpdate('orders', ['id'=>'eq.'.$order['id']], ['payment_authorization_url'=>$payment['authorization_url']]);

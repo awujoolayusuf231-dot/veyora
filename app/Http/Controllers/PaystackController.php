@@ -1,7 +1,7 @@
 <?php
 namespace App\Http\Controllers;
 
-use App\Services\Paystack;
+use App\Services\Payments\PaymentGatewayInterface;
 use App\Services\SupabaseData;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -10,7 +10,7 @@ use RuntimeException;
 
 class PaystackController extends Controller
 {
-    public function callback(Request $request, Paystack $paystack, SupabaseData $db): RedirectResponse
+    public function callback(Request $request, PaymentGatewayInterface $paystack, SupabaseData $db): RedirectResponse
     {
         $reference = (string) ($request->query('reference') ?: $request->query('trxref', ''));
         if ($reference === '') return redirect()->route('account')->withErrors(['payment'=>'We could not identify this payment. Please contact Veyora support with your receipt.']);
@@ -42,7 +42,7 @@ class PaystackController extends Controller
         }
     }
 
-    public function webhook(Request $request, Paystack $paystack, SupabaseData $db): JsonResponse
+    public function webhook(Request $request, PaymentGatewayInterface $paystack, SupabaseData $db): JsonResponse
     {
         if (!$paystack->validWebhookSignature($request->getContent(), $request->header('x-paystack-signature'))) return response()->json(['message'=>'Invalid signature.'], 401);
         $event = $request->json()->all();
@@ -53,7 +53,7 @@ class PaystackController extends Controller
         catch (\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
     }
 
-    private function verifyAndUpdate(string $reference, Paystack $paystack, SupabaseData $db): void
+    private function verifyAndUpdate(string $reference, PaymentGatewayInterface $paystack, SupabaseData $db): void
     {
         $rows = $db->adminSelect('orders', ['select'=>'id,total,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
         $order = $rows[0] ?? null;
