@@ -6,6 +6,7 @@ use App\Services\CJdropshipping;
 use App\Services\CurrencyRates;
 use App\Services\Paystack;
 use App\Services\SupabaseData;
+use App\Services\ShippingQuote;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -164,7 +165,8 @@ class StoreController extends Controller
 
         try {
             $cjGroups = [];
-            $manualShippingNgn = 0.0;\n            $hasManualItems = false;
+            $manualShippingNgn = 0.0;
+            $hasManualItems = false;
             foreach ($cart as $item) {
                 if (($item['source_provider'] ?? 'manual') === 'cj') {
                     $origin = strtoupper((string) ($item['source_origin_country_code'] ?? ''));
