@@ -76,8 +76,8 @@ class SupplierProductController extends Controller
         if (is_string($gallery)) $gallery = json_decode($gallery,true) ?: [];
         $variants = $product['manual_variants'] ?? [];
         if (is_string($variants)) $variants = json_decode($variants,true) ?: [];
-        $product['image_urls_text'] = implode("\\n",$gallery);
-        $product['variant_lines_text'] = implode("\\n",array_map(fn($v)=>($v['name'] ?? 'Option').': '.implode(', ',$v['options'] ?? []),$variants));
+        $product['image_urls_text'] = implode("\n",$gallery);
+        $product['variant_lines_text'] = implode("\n",array_map(fn($v)=>($v['name'] ?? 'Option').': '.implode(', ',$v['options'] ?? []),$variants));
         return view('supplier.product-edit',['product'=>$product,'categories'=>$db->select('categories',['select'=>'id,name','order'=>'name.asc'])]);
     }
 
