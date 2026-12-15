@@ -27,7 +27,7 @@ class StoreController extends Controller
         $query = ['select'=>'id,name,slug,description,price,compare_at_price,currency,image_url,stock_quantity,origin_country,shipping_info','status'=>'eq.active','order'=>'created_at.desc','limit'=>48];
         if ($request->filled('q')) $query['name'] = 'ilike.*'.str_replace(['%','_'], '', $request->string('q')->toString()).'*';
         if ($request->filled('category')) $query['category_id'] = 'eq.'.(int) $request->input('category');
-        if ($request->input('collection') === 'made-in-nigeria' || $request->input('origin') === 'Nigeria') $query['origin_country'] = 'ilike.*Nigeria*';
+        if ($request->input('collection') === 'made-in-nigeria' || $request->input('origin') === 'Nigeria') { $query['source_provider'] = 'eq.manual'; $query['origin_country'] = 'ilike.*Nigeria*'; }
         if ($request->input('collection') === 'global-finds') $query['source_provider'] = 'in.(cj,aliexpress)';
         if ($request->input('origin') === 'international') $query['origin_country'] = 'not.ilike.*Nigeria*';
         $products = $db->select('products', $query);
