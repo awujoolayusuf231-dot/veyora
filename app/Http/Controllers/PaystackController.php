@@ -1,24 +1,44 @@
 <?php
 namespace App\Http\Controllers;
+
 use App\Services\Paystack;
 use App\Services\SupabaseData;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\JsonResponse;
 use RuntimeException;
+
 class PaystackController extends Controller
 {
     public function callback(Request $request, Paystack $paystack, SupabaseData $db): RedirectResponse
     {
-        $reference = (string) $request->query('reference', '');
-        if ($reference === '') return redirect()->route('home')->withErrors(['payment'=>'Payment reference was not provided.']);
+        $reference = (string) ($request->query('reference') ?: $request->query('trxref', ''));
+        if ($reference === '') return redirect()->route('account')->withErrors(['payment'=>'We could not identify this payment. Please contact Veyora support with your receipt.']);
+
         try {
             $this->verifyAndUpdate($reference, $paystack, $db);
-            $orders = $db->select('orders', ['select'=>'id','payment_reference'=>'eq.'.$reference,'limit'=>1], session('supabase.access_token'));
-            if ($orders) return redirect()->route('orders.show', $orders[0]['id'])->with('status', 'Payment verification completed.');
-            return redirect()->route('account')->with('status', 'Payment verification completed. Check your orders.');
-        } catch (RuntimeException $e) { return redirect()->route('account')->withErrors(['payment'=>$e->getMessage()]); }
+            $rows = $db->adminSelect('orders', [
+                'select'=>'id,customer_id,payment_status,order_number',
+                'payment_reference'=>'eq.'.$reference,'limit'=>1,
+            ]);
+            $order = $rows[0] ?? null;
+            if (!$order || ($order['payment_status'] ?? '') !== 'paid') {
+                return redirect()->route('account')->withErrors(['payment'=>'Payment confirmation is still processing. Please refresh your orders shortly.']);
+            }
+
+            $userId = (string) session('supabase.user.id', '');
+            if ($userId !== '' && hash_equals((string)$order['customer_id'], $userId)) {
+                return redirect()->route('orders.show', $order['id'])->with('status', 'Payment successful. Order '.$order['order_number'].' confirmed.');
+            }
+
+            session(['url.intended'=>route('orders.show', $order['id'])]);
+            return redirect()->route('login')->with('status', 'Payment successful. Sign in to view your confirmed order.');
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->route('account')->withErrors(['payment'=>'We received your payment return but could not finish confirming the order. Contact support with your Paystack reference.']);
+        }
     }
+
     public function webhook(Request $request, Paystack $paystack, SupabaseData $db): JsonResponse
     {
         if (!$paystack->validWebhookSignature($request->getContent(), $request->header('x-paystack-signature'))) return response()->json(['message'=>'Invalid signature.'], 401);
@@ -27,13 +47,16 @@ class PaystackController extends Controller
         $reference = (string) data_get($event, 'data.reference', '');
         if ($reference === '') return response()->json(['message'=>'Missing reference.'], 422);
         try { $this->verifyAndUpdate($reference, $paystack, $db); return response()->json(['received'=>true]); }
-        catch (RuntimeException $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
+        catch (\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
     }
+
     private function verifyAndUpdate(string $reference, Paystack $paystack, SupabaseData $db): void
     {
-        $orders = $db->adminSelect('orders', ['select'=>'id,total,currency,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
-        $order = $orders[0] ?? null;
+        $rows = $db->adminSelect('orders', ['select'=>'id,total,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
+        $order = $rows[0] ?? null;
         if (!$order) throw new RuntimeException('We could not find an order for this payment reference.');
+        if (($order['payment_status'] ?? '') === 'paid') return;
+
         $transaction = $paystack->verify($reference);
         $expectedKobo = (int) round(((float)$order['total']) * 100);
         $verified = ($transaction['status'] ?? '') === 'success'
@@ -41,12 +64,11 @@ class PaystackController extends Controller
             && (int)($transaction['amount'] ?? 0) === $expectedKobo
             && (string)($transaction['reference'] ?? '') === $reference;
         if (!$verified) {
-            $db->adminUpdate('orders', ['id'=>'eq.'.$order['id']], ['payment_status'=>'failed']);
-            throw new RuntimeException('Paystack did not confirm the expected amount and currency. Your order has not been marked as paid.');
+            if (($transaction['status'] ?? '') === 'failed') $db->adminUpdate('orders', ['id'=>'eq.'.$order['id']], ['payment_status'=>'failed']);
+            throw new RuntimeException('Paystack has not confirmed this payment as successful. The order remains unpaid.');
         }
-        if (($order['payment_status'] ?? '') !== 'paid') {
-            $result = $db->adminRpc('confirm_paid_order_and_deduct_stock', ['p_order_id' => $order['id']]);
-            if (($result['success'] ?? false) !== true) throw new RuntimeException('Payment was verified, but order inventory confirmation needs administrator review.');
-        }
+
+        $result = $db->adminRpc('confirm_paid_order_and_deduct_stock', ['p_order_id'=>$order['id']]);
+        if (($result['success'] ?? false) !== true) throw new RuntimeException('Payment was verified, but inventory confirmation needs administrator review.');
     }
 }
