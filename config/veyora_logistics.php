@@ -4,7 +4,7 @@ return [
     'providers' => [
         'goflow' => [
             'enabled' => (bool) env('GOFLOW_ENABLED', false),
-            'endpoint' => env('GOFLOW_ORDER_WEBHOOK_URL', 'https://zudjllgouthpgoljklqk.supabase.co/functions/v1/woocommerce-webhook'),
+            'endpoint' => 'https://zudjllgouthpgoljklqk.supabase.co/functions/v1/woocommerce-webhook',
             'api_key' => env('GOFLOW_API_KEY'),
             'webhook_secret' => env('GOFLOW_WEBHOOK_SECRET'),
             'receiver_paid' => (bool) env('GOFLOW_RECEIVER_PAID_CONFIRMED', false),
