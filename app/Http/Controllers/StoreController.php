@@ -18,8 +18,8 @@ class StoreController extends Controller
 {
     public function index(Request $request, SupabaseData $db): View
     {
-        $products = $db->select('products', ['select'=>'id,name,slug,description,price,compare_at_price,currency,image_url,stock_quantity,origin_country,shipping_info','status'=>'eq.active','order'=>'created_at.desc','limit'=>12]);
-        $categories = $db->select('categories', ['select'=>'id,name,slug','order'=>'name.asc']);
+        $products = Cache::remember('veyora:home:products:v1', now()->addSeconds(30), fn () => $db->select('products', ['select'=>'id,name,slug,description,price,compare_at_price,currency,image_url,stock_quantity,origin_country,shipping_info','status'=>'eq.active','order'=>'created_at.desc','limit'=>12]));
+        $categories = Cache::remember('veyora:store:categories:v1', now()->addMinutes(5), fn () => $db->select('categories', ['select'=>'id,name,slug','order'=>'name.asc']));
         return view('home', compact('products','categories'));
     }
 
@@ -31,14 +31,15 @@ class StoreController extends Controller
         if ($request->input('collection') === 'made-in-nigeria' || $request->input('origin') === 'Nigeria') { $query['source_provider'] = 'eq.manual'; $query['origin_country'] = 'ilike.*Nigeria*'; }
         if ($request->input('collection') === 'global-finds') $query['source_provider'] = 'in.(cj,aliexpress)';
         if ($request->input('origin') === 'international') $query['origin_country'] = 'not.ilike.*Nigeria*';
-        $products = $db->select('products', $query);
-        $categories = $db->select('categories', ['select'=>'id,name,slug','order'=>'name.asc']);
+        $cacheKey = 'veyora:catalog:'.hash('sha256', json_encode($query));
+        $products = Cache::remember($cacheKey, now()->addSeconds(20), fn () => $db->select('products', $query));
+        $categories = Cache::remember('veyora:store:categories:v1', now()->addMinutes(5), fn () => $db->select('categories', ['select'=>'id,name,slug','order'=>'name.asc']));
         return view('products.index', compact('products','categories'));
     }
 
     public function show(string $slug, SupabaseData $db): View
     {
-        $rows = $db->select('products', ['select'=>'*','slug'=>'eq.'.$slug,'status'=>'eq.active','limit'=>1]);
+        $rows = Cache::remember('veyora:product:'.hash('sha256', $slug), now()->addSeconds(20), fn () => $db->select('products', ['select'=>'*','slug'=>'eq.'.$slug,'status'=>'eq.active','limit'=>1]));
         abort_unless($rows, 404);
         $product = $rows[0];
         if (is_string($product['source_variant_data'] ?? null)) {
