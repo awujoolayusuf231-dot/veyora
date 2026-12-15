@@ -30,11 +30,15 @@
                         serviceWorkerPath: '/OneSignalSDKWorker.js',
                         serviceWorkerParam: { scope: '/' }
                     });
-                    @if(session()->has('supabase.user.id'))
-                        await OneSignal.login(@json((string) session('supabase.user.id')));
-                    @endif
                     window.veyoraOneSignal = OneSignal;
                     window.veyoraOneSignalInitialized = true;
+                    @if(session()->has('supabase.user.id'))
+                        try {
+                            await OneSignal.login(@json((string) session('supabase.user.id')));
+                        } catch (identityError) {
+                            console.warn('Veyora notification identity sync will retry on a later visit:', identityError);
+                        }
+                    @endif
                 } catch (error) {
                     window.veyoraOneSignalInitialized = false;
                     console.error('Veyora notification service could not initialize:', error);
