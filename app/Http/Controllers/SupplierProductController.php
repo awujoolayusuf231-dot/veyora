@@ -48,7 +48,7 @@ class SupplierProductController extends Controller
             'name'=>'required|string|max:180','description'=>'nullable|string|max:5000',
             'price'=>'required|numeric|min:1','stock_quantity'=>'required|integer|min:0',
             'category_id'=>'nullable|integer','origin_country'=>'required|string|max:100',
-            'shipping_info'=>'nullable|string|max:1000','image_urls'=>'nullable|string|max:12000',
+            'shipping_info'=>'nullable|string|max:1000','shipping_fee_ngn'=>'nullable|numeric|min:0|max:1000000000','image_urls'=>'nullable|string|max:12000',
             'variant_lines'=>'nullable|string|max:4000',
         ]);
         $gallery = $this->gallery($data);
