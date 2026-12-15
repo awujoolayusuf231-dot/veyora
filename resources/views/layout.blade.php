@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('images/veyora-pwa-icon.svg') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/veyora-pwa-icon.svg') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}">
     @vite(['resources/css/app.css','resources/js/app.js'])
     @if(config('onesignal.app_id'))
         <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
@@ -50,7 +50,7 @@
     <div class="desktop-nav-row"><nav class="desktop-nav"><a href="{{ route('products.index') }}">Shop all</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a><a href="{{ route('products.index') }}#collections">Collections</a></nav><div class="desktop-nav-right">@if(session()->has('supabase') && in_array($role,['supplier','admin']))<a href="{{ route('supplier.dashboard') }}">Supplier hub</a>@endif @if($role==='admin')<a href="{{ route('admin.dashboard') }}">Admin studio</a>@endif <span>SHOP LOCAL. DISCOVER GLOBAL.</span></div></div>
 </header>
 <header class="mobile-header">
-    <div class="mobile-header-top"><a href="{{ route('home') }}" class="mobile-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a><div class="mobile-header-actions"><a href="{{ route('cart.index') }}" class="mobile-cart" aria-label="Cart">♧<b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>@if(session()->has('supabase'))<a class="mobile-profile" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a><form method="POST" action="{{ route('logout') }}" class="mobile-logout-form js-onesignal-logout">@csrf<button type="submit" class="mobile-signin">Log out</button></form>@else<a href="{{ route('login') }}" class="mobile-signin">Sign in</a>@endif</div></div>
+    <div class="mobile-header-top"><a href="{{ route('home') }}" class="mobile-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a><div class="mobile-header-actions"><a href="{{ route('cart.index') }}" class="mobile-cart" aria-label="Cart">♧<b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>@if(session()->has('supabase'))<a class="mobile-profile" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a><form method="POST" action="{{ route('logout') }}" class="mobile-logout-form js-onesignal-logout">@csrf<button type="submit" class="mobile-signin mobile-logout-button">Log out</button></form>@else<a href="{{ route('login') }}" class="mobile-signin">Sign in</a>@endif</div></div>
     <form action="{{ route('products.index') }}" method="GET" class="mobile-search"><span>⌕</span><input name="q" value="{{ request('q') }}" placeholder="What are you looking for?"><button aria-label="Search">↗</button></form>
     <nav class="mobile-quick-links"><a href="{{ route('products.index') }}">Explore all</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a></nav>
 </header>
@@ -63,7 +63,7 @@
 @if(config('onesignal.app_id'))
 <div class="veyora-notification-tools" aria-label="Notification preferences">
     <button type="button" id="veyora-install-app" hidden>Install Veyora</button>
-    <button type="button" id="veyora-push-optin">Enable push alerts</button>
+    <button type="button" id="veyora-push-optin">Turn on notifications</button>
     @if(session('supabase.user.email'))
     <button type="button" id="veyora-email-optin" data-email="{{ session('supabase.user.email') }}">Subscribe to email updates</button>
     @endif
