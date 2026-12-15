@@ -3,7 +3,7 @@
 This is a Laravel 12 / PHP application. It is **not** a static HTML site; the web entry point is `public/index.php`.
 
 ## Required hosting setup
-- PHP 8.2+ (PHP 8.4 recommended) and Laravel-required PHP extensions.
+- PHP 8.4.1+ (required by the currently locked Symfony 8.2 packages) and Laravel-required PHP extensions.
 - Composer 2 and SSH/Terminal access strongly recommended.
 - Set the subdomain `veyora.trustall.online` document root to this project's `public/` directory.
 - Keep `.env`, `app/`, `bootstrap/`, `config/`, `database/`, `resources/`, `routes/`, `storage/`, and `vendor/` outside the public web root.

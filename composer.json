@@ -3,10 +3,14 @@
   "name": "aderova/ecommerce-platform",
   "type": "project",
   "description": "Nigeria-first multi-supplier ecommerce marketplace",
-  "keywords": ["laravel", "ecommerce", "marketplace"],
+  "keywords": [
+    "laravel",
+    "ecommerce",
+    "marketplace"
+  ],
   "license": "MIT",
   "require": {
-    "php": "^8.2",
+    "php": "^8.4.1",
     "laravel/framework": "^12.0",
     "laravel/tinker": "^2.10"
   },
@@ -19,15 +23,45 @@
     "phpunit/phpunit": "^11.5"
   },
   "autoload": {
-    "psr-4": {"App\\": "app/", "Database\\Factories\\": "database/factories/", "Database\\Seeders\\": "database/seeders/"}
+    "psr-4": {
+      "App\\": "app/",
+      "Database\\Factories\\": "database/factories/",
+      "Database\\Seeders\\": "database/seeders/"
+    }
   },
-  "autoload-dev": {"psr-4": {"Tests\\": "tests/"}},
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
+    }
+  },
   "scripts": {
-    "setup": ["composer install", "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"", "@php artisan key:generate", "@php artisan optimize:clear"],
-    "dev": ["Composer\\Config::disableProcessTimeout", "npx concurrently -c \"#93c5fd,#c4b5fd,#fdba74\" \"php artisan serve\" \"npm run dev\" --names=server,vite --kill-others"],
-    "test": ["@php artisan config:clear", "@php artisan test"]
+    "setup": [
+      "composer install",
+      "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
+      "@php artisan key:generate",
+      "@php artisan optimize:clear"
+    ],
+    "dev": [
+      "Composer\\Config::disableProcessTimeout",
+      "npx concurrently -c \"#93c5fd,#c4b5fd,#fdba74\" \"php artisan serve\" \"npm run dev\" --names=server,vite --kill-others"
+    ],
+    "test": [
+      "@php artisan config:clear",
+      "@php artisan test"
+    ]
   },
-  "config": {"optimize-autoloader": true, "preferred-install": "dist", "sort-packages": true, "allow-plugins": {"php-http/discovery": true, "phpstan/extension-installer": true}},
+  "config": {
+    "optimize-autoloader": true,
+    "preferred-install": "dist",
+    "sort-packages": true,
+    "allow-plugins": {
+      "php-http/discovery": true,
+      "phpstan/extension-installer": true
+    },
+    "platform": {
+      "php": "8.4.1"
+    }
+  },
   "minimum-stability": "stable",
   "prefer-stable": true
 }
