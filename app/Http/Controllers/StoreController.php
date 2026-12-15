@@ -96,7 +96,7 @@ class StoreController extends Controller
             'source_origin_country_code'=>$product['source_origin_country_code'] ?? null,
             'supplier_variant_id'=>$selectedVariant['id'] ?? null,
             'supplier_sku'=>$selectedVariant['sku'] ?? null,
-            'selected_variant_name'=>$selectedVariant['name'] ?? null,
+            'selected_variant_name'=>is_array($selectedVariant) && !isset($selectedVariant['id']) ? implode(' / ', array_map(fn($k,$v)=>$k.': '.$v,array_keys($selectedVariant),array_values($selectedVariant))) : ($selectedVariant['name'] ?? null),
             'variant_stock'=>$selectedVariant['stock'] ?? null,
             'available_stock'=>$selectedVariant['stock'] ?? (int)$product['stock_quantity'],
             'shipping_fee_ngn'=>(float)($product['shipping_fee_ngn'] ?? 0),
