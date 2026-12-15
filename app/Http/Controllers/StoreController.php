@@ -178,12 +178,15 @@ class StoreController extends Controller
                 }
             }
 
+            $manualShipping = $hasManualItems ? $shipping->manualOrderFee($details) : null;
+            $manualShippingNgn = (float) ($manualShipping['fee'] ?? 0);
+
             $options = [];
             if (!$cjGroups) {
                 $options[] = [
-                    'key'=>'veyora-standard', 'name'=>'Veyora Standard Delivery',
+                    'key'=>'veyora-standard', 'name'=>$manualShipping['method'] ?? 'Veyora Standard Delivery',
                     'shipping_fee_ngn'=>round($manualShippingNgn, 2),
-                    'estimate'=>'Delivery estimate confirmed by the seller', 'source'=>'manual',
+                    'estimate'=>$manualShipping['estimate'] ?? 'Delivery estimate confirmed by the seller', 'source'=>'manual',
                 ];
             } else {
                 $rate = $fx->usdToNgn();
