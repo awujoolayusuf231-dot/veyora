@@ -72,7 +72,7 @@ class AdminController extends Controller
                 'name'=>$data['name'], 'slug'=>$slug, 'description'=>$data['description'] ?? '',
                 'price'=>round((float)$data['price'], 2), 'currency'=>'NGN',
                 'stock_quantity'=>(int)$data['stock_quantity'], 'category_id'=>$data['category_id'] ?? null,
-                'image_url'=>$data['image_url'] ?? null, 'origin_country'=>$data['origin_country'],
+                'image_url'=>$gallery[0] ?? ($data['image_url'] ?? null), 'gallery_images'=>$gallery, 'manual_variants'=>$manualVariants, 'origin_country'=>$data['origin_country'],
                 'shipping_info'=>$data['shipping_info'] ?? null, 'shipping_fee_ngn'=>round((float)($data['shipping_fee_ngn'] ?? 0),2), 'status'=>$data['status'],
                 'source_provider'=>'manual', 'source_currency'=>'NGN',
                 'source_variant_count'=>0, 'markup_amount_ngn'=>0,
