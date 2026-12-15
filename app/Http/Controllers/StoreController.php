@@ -134,7 +134,7 @@ class StoreController extends Controller
         ]);
     }
 
-    public function quoteShipping(Request $request, CJdropshipping $cj, CurrencyRates $fx): RedirectResponse
+    public function quoteShipping(Request $request, CJdropshipping $cj, CurrencyRates $fx, ShippingQuote $shipping): RedirectResponse
     {
         $details = $request->validate([
             'shipping_name'=>'required|string|max:120',
@@ -151,7 +151,7 @@ class StoreController extends Controller
 
         try {
             $cjGroups = [];
-            $manualShippingNgn = 0.0;
+            $manualShippingNgn = 0.0;\n            $hasManualItems = false;
             foreach ($cart as $item) {
                 if (($item['source_provider'] ?? 'manual') === 'cj') {
                     $origin = strtoupper((string) ($item['source_origin_country_code'] ?? ''));
@@ -161,7 +161,7 @@ class StoreController extends Controller
                     }
                     $cjGroups[$origin][] = ['vid'=>$variant,'quantity'=>(int)$item['quantity']];
                 } else {
-                    $manualShippingNgn += max(0, (float)($item['shipping_fee_ngn'] ?? 0)) * (int)$item['quantity'];
+                    $hasManualItems = true;
                 }
             }
 
