@@ -29,3 +29,13 @@ This is a Laravel 12 / PHP application. It is **not** a static HTML site; the we
 - Supabase is the marketplace data backend. Confirm the correct Supabase project, schema migrations, Auth settings, and production keys before accepting orders.
 - Paystack and CJ integrations require valid production credentials and end-to-end testing. A successful deployment does not by itself prove those integrations are live.
 - If Hostinger's plan does not permit setting the subdomain document root to `public/`, do not expose the Laravel project root or `.env`. Use Hostinger's supported Laravel deployment layout or a VPS instead.
+
+
+## PWA and OneSignal setup
+- Veyora includes an installable web app manifest at `/manifest.webmanifest` and a root-scoped `/OneSignalSDKWorker.js` service worker. Serve the site over HTTPS; push notifications and installation prompts require a secure context.
+- The OneSignal worker is shared with the Veyora offline shell so two root-scoped service workers do not compete.
+- Create a Web Push app in OneSignal for `https://veyorastore.online` and set `ONESIGNAL_APP_ID` in Hostinger's server-side `.env`. The App ID is public configuration; never expose `ONESIGNAL_REST_API_KEY` in browser code.
+- For email subscriptions, configure and verify an email sending domain and sender in OneSignal. Set `ONESIGNAL_REST_API_KEY` server-side only before enabling server-triggered email campaigns. Users must explicitly opt in to push and email updates.
+- After changing environment variables, clear and rebuild Laravel's config cache. Do not commit production credentials.
+- Offline support is a lightweight cached shell, not offline checkout: account, payment, supplier, and order operations still require a live connection.
+- For a stale mobile login 404, run `php artisan optimize:clear` and verify `php artisan route:list --path=login` on the deployed Hostinger release. The source already defines the named GET and POST login routes; if the error persists, capture the exact failing URL and response.
