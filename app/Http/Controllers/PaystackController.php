@@ -30,6 +30,9 @@ class PaystackController extends Controller
             if ($userId !== '' && hash_equals((string)$order['customer_id'], $userId)) {
                 return redirect()->route('orders.show', $order['id'])->with('status', 'Payment successful. Order '.$order['order_number'].' confirmed.');
             }
+            if ($userId !== '') {
+                return redirect()->route('account')->withErrors(['payment'=>'This payment belongs to a different Veyora account. Sign out and sign in with the account used at checkout to view the order.']);
+            }
 
             session(['url.intended'=>route('orders.show', $order['id'])]);
             return redirect()->route('login')->with('status', 'Payment successful. Sign in to view your confirmed order.');
