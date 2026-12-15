@@ -6,6 +6,7 @@ use App\Services\CJdropshipping;
 use App\Services\CurrencyRates;
 use App\Services\Paystack;
 use App\Services\SupabaseData;
+use App\Services\ShippingQuote;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
@@ -26,7 +27,8 @@ class StoreController extends Controller
         $query = ['select'=>'id,name,slug,description,price,compare_at_price,currency,image_url,stock_quantity,origin_country,shipping_info','status'=>'eq.active','order'=>'created_at.desc','limit'=>48];
         if ($request->filled('q')) $query['name'] = 'ilike.*'.str_replace(['%','_'], '', $request->string('q')->toString()).'*';
         if ($request->filled('category')) $query['category_id'] = 'eq.'.(int) $request->input('category');
-        if ($request->input('origin') === 'Nigeria') $query['origin_country'] = 'ilike.*Nigeria*';
+        if ($request->input('collection') === 'made-in-nigeria' || $request->input('origin') === 'Nigeria') { $query['source_provider'] = 'eq.manual'; $query['origin_country'] = 'ilike.*Nigeria*'; }
+        if ($request->input('collection') === 'global-finds') $query['source_provider'] = 'in.(cj,aliexpress)';
         if ($request->input('origin') === 'international') $query['origin_country'] = 'not.ilike.*Nigeria*';
         $products = $db->select('products', $query);
         $categories = $db->select('categories', ['select'=>'id,name,slug','order'=>'name.asc']);
@@ -41,6 +43,9 @@ class StoreController extends Controller
         if (is_string($product['source_variant_data'] ?? null)) {
             $product['source_variant_data'] = json_decode($product['source_variant_data'], true) ?: [];
         }
+        $gallery = $product['gallery_images'] ?? [];
+        if (is_string($gallery)) $gallery = json_decode($gallery, true) ?: [];
+        $product['gallery_images'] = array_values(array_unique(array_filter(array_merge([$product['image_url'] ?? null], $gallery))));
         return view('products.show', ['product'=>$product]);
     }
 
@@ -49,9 +54,11 @@ class StoreController extends Controller
         $data = $request->validate([
             'quantity'=>['required','integer','min:1','max:20'],
             'variant_id'=>['nullable','string','max:200'],
+            'manual_options'=>['nullable','array'],
+            'manual_options.*'=>['string','max:120'],
         ]);
         $rows = $db->select('products', [
-            'select'=>'id,supplier_id,name,slug,price,currency,image_url,stock_quantity,origin_country,shipping_info,shipping_fee_ngn,source_provider,source_product_id,source_origin_country_code,source_variant_data',
+            'select'=>'id,supplier_id,name,slug,price,currency,image_url,stock_quantity,origin_country,shipping_info,shipping_fee_ngn,source_provider,source_product_id,source_origin_country_code,source_variant_data,manual_variants,gallery_images',
             'id'=>'eq.'.$id,'status'=>'eq.active','limit'=>1,
         ]);
         abort_unless($rows, 404);
@@ -74,15 +81,26 @@ class StoreController extends Controller
             if ((int) ($selectedVariant['stock'] ?? 0) < (int) $data['quantity']) {
                 return back()->withErrors(['cart'=>'The selected option does not have enough stock. Please choose another option or reduce the quantity.']);
             }
-        } elseif ((int) ($product['stock_quantity'] ?? 0) < (int) $data['quantity']) {
-            return back()->withErrors(['cart'=>'There is not enough stock available.']);
+        } else {
+            if ((int) ($product['stock_quantity'] ?? 0) < (int) $data['quantity']) return back()->withErrors(['cart'=>'There is not enough stock available.']);
+            $manualGroups = $product['manual_variants'] ?? [];
+            if (is_string($manualGroups)) $manualGroups = json_decode($manualGroups, true) ?: [];
+            $chosen = $request->input('manual_options', []);
+            foreach ($manualGroups as $group) {
+                $groupName = (string) ($group['name'] ?? '');
+                $choice = (string) ($chosen[$groupName] ?? '');
+                if ($choice === '' || !in_array($choice, $group['options'] ?? [], true)) return back()->withErrors(['cart'=>'Choose a valid '.($groupName ?: 'product').' option.']);
+                $selectedVariant = $selectedVariant ?? [];
+                $selectedVariant[$groupName] = $choice;
+            }
         }
 
+        if (is_array($selectedVariant) && !isset($selectedVariant['id'])) $variantId = 'manual-'.substr(hash('sha256', json_encode($selectedVariant)), 0, 12);
         $cart = session('cart', []);
         $cartKey = $id.($variantId ? ':'.$variantId : '');
         $existingQuantity = (int) ($cart[$cartKey]['quantity'] ?? 0);
         $newQuantity = min(20, $existingQuantity + (int) $data['quantity']);
-        $available = $selectedVariant ? (int) ($selectedVariant['stock'] ?? 0) : (int) $product['stock_quantity'];
+        $available = $selectedVariant && isset($selectedVariant['stock']) ? (int) $selectedVariant['stock'] : (int) $product['stock_quantity'];
         if ($newQuantity > $available) return back()->withErrors(['cart'=>'Your cart quantity would exceed available stock.']);
 
         $retailPrice = $selectedVariant && isset($selectedVariant['price_ngn'])
@@ -96,7 +114,7 @@ class StoreController extends Controller
             'source_origin_country_code'=>$product['source_origin_country_code'] ?? null,
             'supplier_variant_id'=>$selectedVariant['id'] ?? null,
             'supplier_sku'=>$selectedVariant['sku'] ?? null,
-            'selected_variant_name'=>$selectedVariant['name'] ?? null,
+            'selected_variant_name'=>is_array($selectedVariant) && !isset($selectedVariant['id']) ? implode(' / ', array_map(fn($k,$v)=>$k.': '.$v,array_keys($selectedVariant),array_values($selectedVariant))) : ($selectedVariant['name'] ?? null),
             'variant_stock'=>$selectedVariant['stock'] ?? null,
             'available_stock'=>$selectedVariant['stock'] ?? (int)$product['stock_quantity'],
             'shipping_fee_ngn'=>(float)($product['shipping_fee_ngn'] ?? 0),
@@ -134,7 +152,7 @@ class StoreController extends Controller
         ]);
     }
 
-    public function quoteShipping(Request $request, CJdropshipping $cj, CurrencyRates $fx): RedirectResponse
+    public function quoteShipping(Request $request, CJdropshipping $cj, CurrencyRates $fx, ShippingQuote $shipping): RedirectResponse
     {
         $details = $request->validate([
             'shipping_name'=>'required|string|max:120',
@@ -152,6 +170,8 @@ class StoreController extends Controller
         try {
             $cjGroups = [];
             $manualShippingNgn = 0.0;
+            $manualShippingFallbackNgn = 0.0;
+            $hasManualItems = false;
             foreach ($cart as $item) {
                 if (($item['source_provider'] ?? 'manual') === 'cj') {
                     $origin = strtoupper((string) ($item['source_origin_country_code'] ?? ''));
@@ -161,16 +181,20 @@ class StoreController extends Controller
                     }
                     $cjGroups[$origin][] = ['vid'=>$variant,'quantity'=>(int)$item['quantity']];
                 } else {
-                    $manualShippingNgn += max(0, (float)($item['shipping_fee_ngn'] ?? 0)) * (int)$item['quantity'];
+                    $hasManualItems = true;
+                    $manualShippingFallbackNgn = max($manualShippingFallbackNgn, (float) ($item['shipping_fee_ngn'] ?? 0));
                 }
             }
+
+            $manualShipping = $hasManualItems ? $shipping->manualOrderFee($details, $manualShippingFallbackNgn) : null;
+            $manualShippingNgn = (float) ($manualShipping['fee'] ?? 0);
 
             $options = [];
             if (!$cjGroups) {
                 $options[] = [
-                    'key'=>'veyora-standard', 'name'=>'Veyora Standard Delivery',
+                    'key'=>'veyora-standard', 'name'=>$manualShipping['method'] ?? 'Veyora Standard Delivery',
                     'shipping_fee_ngn'=>round($manualShippingNgn, 2),
-                    'estimate'=>'Delivery estimate confirmed by the seller', 'source'=>'manual',
+                    'estimate'=>$manualShipping['estimate'] ?? 'Delivery estimate confirmed by the seller', 'source'=>'manual',
                 ];
             } else {
                 $rate = $fx->usdToNgn();

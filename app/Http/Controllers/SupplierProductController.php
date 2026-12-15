@@ -1,23 +1,111 @@
 <?php
-namespace App\Http\Controllers;
-use App\Services\SupabaseData;
-use Illuminate\Http\Request;
-use Illuminate\Support\Str;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
+namespace App\\Http\\Controllers;
+
+use App\\Services\\SupabaseData;
+use Illuminate\\Http\\Request;
+use Illuminate\\Support\\Str;
+use Illuminate\\View\\View;
+use Illuminate\\Http\\RedirectResponse;
 use RuntimeException;
+use Illuminate\\Support\\Facades\\Storage;
+
 class SupplierProductController extends Controller
 {
-    public function index(SupabaseData $db): View {
-        $token=session('supabase.access_token'); $uid=session('supabase.user.id');
-        $products=$db->select('products',['select'=>'*','supplier_id'=>'eq.'.$uid,'order'=>'created_at.desc'],$token);
-        return view('supplier.products',compact('products'));
+    private function token(): string { return (string) session('supabase.access_token'); }
+    private function ownerId(): string { return (string) session('supabase.user.id'); }
+
+    private function gallery(Request $request, array $data): array
+    {
+        $lines = preg_split('/\\r\\n|\\r|\\n/', (string) ($data['image_urls'] ?? ''));
+        $urls = array_values(array_filter(array_map('trim', $lines), fn($url) => filter_var($url, FILTER_VALIDATE_URL)));
+        foreach ($request->file('images', []) as $file) { $path = $file->store('products', 'public'); $urls[] = Storage::disk('public')->url($path); }
+        return array_values(array_unique($urls));
     }
-    public function create(SupabaseData $db): View { return view('supplier.product-create',['categories'=>$db->select('categories',['select'=>'id,name','order'=>'name.asc'])]); }
-    public function store(Request $request,SupabaseData $db): RedirectResponse {
-        $data=$request->validate(['name'=>'required|string|max:180','description'=>'nullable|string|max:5000','price'=>'required|numeric|min:0','stock_quantity'=>'required|integer|min:0','category_id'=>'nullable|integer','image_url'=>'nullable|url|max:1000','origin_country'=>'required|string|max:100','shipping_info'=>'nullable|string|max:1000']);
-        $slug=Str::slug($data['name']).'-'.Str::lower(Str::random(5));
-        try { $db->insert('products',['supplier_id'=>session('supabase.user.id'),'name'=>$data['name'],'slug'=>$slug,'description'=>$data['description']??null,'price'=>$data['price'],'stock_quantity'=>$data['stock_quantity'],'category_id'=>$data['category_id']??null,'image_url'=>$data['image_url']??null,'origin_country'=>$data['origin_country'],'shipping_info'=>$data['shipping_info']??null,'status'=>'draft'],session('supabase.access_token')); return redirect()->route('supplier.products')->with('status','Product saved as draft. Admin approval/publication workflow can be added next.'); }
-        catch(RuntimeException $e){return back()->withInput()->withErrors(['product'=>$e->getMessage()]);}
+
+    private function variants(array $data): array
+    {
+        $variants = [];
+        foreach (preg_split('/\\r\\n|\\r|\\n/', (string) ($data['variant_lines'] ?? '')) as $line) {
+            if (!str_contains($line, ':')) continue;
+            [$name, $values] = array_map('trim', explode(':', $line, 2));
+            $options = array_values(array_filter(array_map('trim', explode(',', $values))));
+            if ($name !== '' && $options) $variants[] = ['name'=>$name, 'options'=>$options];
+        }
+        return $variants;
+    }
+
+    public function index(SupabaseData $db): View
+    {
+        $products = $db->select('products', ['select'=>'*','supplier_id'=>'eq.'.$this->ownerId(),'order'=>'created_at.desc'], $this->token());
+        return view('supplier.products', compact('products'));
+    }
+
+    public function create(SupabaseData $db): View
+    {
+        return view('supplier.product-create', ['categories'=>$db->select('categories',['select'=>'id,name','order'=>'name.asc'])]);
+    }
+
+    public function store(Request $request, SupabaseData $db): RedirectResponse
+    {
+        $data = $request->validate([
+            'name'=>'required|string|max:180','description'=>'nullable|string|max:5000',
+            'price'=>'required|numeric|min:1','stock_quantity'=>'required|integer|min:0',
+            'category_id'=>'nullable|integer','origin_country'=>'required|string|max:100',
+            'shipping_info'=>'nullable|string|max:1000','shipping_fee_ngn'=>'nullable|numeric|min:0|max:1000000000','image_urls'=>'nullable|string|max:12000',
+            'variant_lines'=>'nullable|string|max:4000',
+            'images'=>'nullable|array|max:10','images.*'=>'image|max:5120',
+        ]);
+        $gallery = $this->gallery($request, $data);
+        $variants = $this->variants($data);
+        $slug = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
+        try {
+            $db->insert('products', [
+                'supplier_id'=>$this->ownerId(),'name'=>$data['name'],'slug'=>$slug,
+                'description'=>$data['description'] ?? null,'price'=>$data['price'],
+                'stock_quantity'=>$data['stock_quantity'],'category_id'=>$data['category_id'] ?? null,
+                'image_url'=>$gallery[0] ?? null,'gallery_images'=>$gallery,'manual_variants'=>$variants,
+                'origin_country'=>$data['origin_country'],'shipping_info'=>$data['shipping_info'] ?? null,'shipping_fee_ngn'=>round((float)($data['shipping_fee_ngn'] ?? 0),2),
+                'source_provider'=>'manual','currency'=>'NGN','status'=>'draft',
+            ], $this->token());
+            return redirect()->route('supplier.products')->with('status','Product saved as draft. You can edit it from your product list.');
+        } catch (RuntimeException $e) { return back()->withInput()->withErrors(['product'=>$e->getMessage()]); }
+    }
+
+    public function edit(string $id, SupabaseData $db): View
+    {
+        $rows = $db->select('products',['select'=>'*','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId(),'source_provider'=>'eq.manual','limit'=>1],$this->token());
+        abort_unless($rows,404);
+        $product = $rows[0];
+        $gallery = $product['gallery_images'] ?? [];
+        if (is_string($gallery)) $gallery = json_decode($gallery,true) ?: [];
+        $variants = $product['manual_variants'] ?? [];
+        if (is_string($variants)) $variants = json_decode($variants,true) ?: [];
+        $product['image_urls_text'] = implode("\n",$gallery);
+        $product['variant_lines_text'] = implode("\n",array_map(fn($v)=>($v['name'] ?? 'Option').': '.implode(', ',$v['options'] ?? []),$variants));
+        return view('supplier.product-edit',['product'=>$product,'categories'=>$db->select('categories',['select'=>'id,name','order'=>'name.asc'])]);
+    }
+
+    public function update(Request $request, string $id, SupabaseData $db): RedirectResponse
+    {
+        $data = $request->validate([
+            'name'=>'required|string|max:180','description'=>'nullable|string|max:5000',
+            'price'=>'required|numeric|min:1','stock_quantity'=>'required|integer|min:0',
+            'category_id'=>'nullable|integer','origin_country'=>'required|string|max:100',
+            'shipping_info'=>'nullable|string|max:1000','image_urls'=>'nullable|string|max:12000',
+            'variant_lines'=>'nullable|string|max:4000',
+        ]);
+        try {
+            $owned = $db->select('products',['select'=>'id','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId(),'source_provider'=>'eq.manual','limit'=>1],$this->token());
+            abort_unless($owned,404);
+            $gallery = $this->gallery($data);
+            $db->update('products',['id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId()],[
+                'name'=>$data['name'],'description'=>$data['description'] ?? null,'price'=>$data['price'],
+                'stock_quantity'=>$data['stock_quantity'],'category_id'=>$data['category_id'] ?? null,
+                'image_url'=>$gallery[0] ?? null,'gallery_images'=>$gallery,'manual_variants'=>$this->variants($data),
+                'origin_country'=>$data['origin_country'],'shipping_info'=>$data['shipping_info'] ?? null,
+                'updated_at'=>now()->toIso8601String(),
+            ],$this->token());
+            return redirect()->route('supplier.products')->with('status','Your product listing has been updated.');
+        } catch (RuntimeException $e) { return back()->withInput()->withErrors(['product'=>$e->getMessage()]); }
     }
 }

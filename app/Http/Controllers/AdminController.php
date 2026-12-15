@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Illuminate\Support\Facades\Storage;
 
 class AdminController extends Controller
 {
@@ -53,6 +54,9 @@ class AdminController extends Controller
             'stock_quantity'=>'required|integer|min:0|max:1000000000',
             'category_id'=>'nullable|integer',
             'image_url'=>'nullable|url|max:2000',
+            'image_urls'=>'nullable|string|max:12000',
+            'variant_lines'=>'nullable|string|max:4000',
+            'images'=>'nullable|array|max:10','images.*'=>'image|max:5120',
             'origin_country'=>'required|string|max:100',
             'shipping_info'=>'nullable|string|max:2000',
             'shipping_fee_ngn'=>'nullable|numeric|min:0|max:1000000000',
@@ -68,11 +72,20 @@ class AdminController extends Controller
             while ($db->select('products', ['select'=>'id','slug'=>'eq.'.$slug,'limit'=>1], $this->token())) {
                 $slug = $baseSlug.'-'.$suffix++;
             }
+            $gallery = array_values(array_unique(array_filter(array_map('trim', preg_split('/\\r\\n|\\r|\\n/', (string)($data['image_urls'] ?? ''))), fn($url)=>filter_var($url,FILTER_VALIDATE_URL))));
+            $manualVariants = [];
+            foreach (preg_split('/\\r\\n|\\r|\\n/', (string)($data['variant_lines'] ?? '')) as $line) {
+                if (!str_contains($line, ':')) continue;
+                [$group,$values] = array_map('trim', explode(':',$line,2));
+                $options = array_values(array_filter(array_map('trim', explode(',',$values))));
+                if ($group !== '' && $options) $manualVariants[] = ['name'=>$group,'options'=>$options];
+            }
+            foreach ($request->file('images', []) as $file) { $path = $file->store('products', 'public'); $gallery[] = Storage::disk('public')->url($path); }
             $payload = [
                 'name'=>$data['name'], 'slug'=>$slug, 'description'=>$data['description'] ?? '',
                 'price'=>round((float)$data['price'], 2), 'currency'=>'NGN',
                 'stock_quantity'=>(int)$data['stock_quantity'], 'category_id'=>$data['category_id'] ?? null,
-                'image_url'=>$data['image_url'] ?? null, 'origin_country'=>$data['origin_country'],
+                'image_url'=>$gallery[0] ?? ($data['image_url'] ?? null), 'gallery_images'=>$gallery, 'manual_variants'=>$manualVariants, 'origin_country'=>$data['origin_country'],
                 'shipping_info'=>$data['shipping_info'] ?? null, 'shipping_fee_ngn'=>round((float)($data['shipping_fee_ngn'] ?? 0),2), 'status'=>$data['status'],
                 'source_provider'=>'manual', 'source_currency'=>'NGN',
                 'source_variant_count'=>0, 'markup_amount_ngn'=>0,

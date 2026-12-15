@@ -39,6 +39,8 @@ Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('sup
  Route::get('/products',[SupplierProductController::class,'index'])->name('products');
  Route::get('/products/create',[SupplierProductController::class,'create'])->name('products.create');
  Route::post('/products',[SupplierProductController::class,'store'])->name('products.store');
+ Route::get('/products/{id}/edit',[SupplierProductController::class,'edit'])->name('products.edit');
+ Route::patch('/products/{id}',[SupplierProductController::class,'update'])->name('products.update');
  Route::get('/orders',[SupplierOrderController::class,'index'])->name('orders');
  Route::patch('/shipments/{id}',[SupplierOrderController::class,'updateShipment'])->name('shipments.update');
 });
