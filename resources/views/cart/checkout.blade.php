@@ -4,7 +4,7 @@
 @php($subtotal = array_sum(array_map(fn($i)=>$i['price']*$i['quantity'],$cart)))
 <section class="mx-auto max-w-6xl">
     <h1 class="text-3xl font-black tracking-tight sm:text-4xl">Checkout</h1>
-    <p class="mt-2 text-slate-500">Enter your delivery destination to see real shipping options before payment.</p>
+    <p class="mt-2 text-slate-500">Enter your delivery destination to see available delivery options. For Veyora manual products, you pay for the product online and pay delivery to the logistics provider when your package arrives.</p>
     @if($errors->any())<div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ $errors->first() }}</div>@endif
     <div class="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
         <div class="space-y-6">
@@ -36,21 +36,32 @@
                     @foreach($shippingQuote['options'] as $option)
                     <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-emerald-500">
                         <input type="radio" name="shipping_method" value="{{ $option['key'] }}" required class="mt-1" @checked($loop->first)>
-                        <span class="min-w-0 flex-1"><span class="block font-bold">{{ $option['name'] }}</span><span class="mt-1 block text-xs text-slate-500">{{ $option['estimate'] ?? 'Delivery estimate unavailable' }}</span></span>
-                        <b class="whitespace-nowrap">₦{{ number_format((float)$option['shipping_fee_ngn'],2) }}</b>
+                        <span class="min-w-0 flex-1">
+                            <span class="block font-bold">{{ $option['name'] }}</span>
+                            <span class="mt-1 block text-xs text-slate-500">{{ $option['estimate'] ?? 'Delivery estimate unavailable' }}</span>
+                            @if((float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']) > 0)
+                                <span class="mt-2 block text-xs font-semibold text-slate-700">Prepaid freight: ₦{{ number_format((float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']),2) }} — included in Paystack payment</span>
+                            @endif
+                            @if((float)($option['delivery_fee_on_arrival_ngn'] ?? 0) > 0)
+                                <span class="mt-1 block text-xs font-semibold text-emerald-700">Delivery fee on arrival: ₦{{ number_format((float)$option['delivery_fee_on_arrival_ngn'],2) }} — pay the courier when delivered</span>
+                            @endif
+                            <span class="mt-1 block text-xs text-slate-500">{{ $option['payment_timing'] ?? 'Delivery payment timing is confirmed by the logistics provider.' }}</span>
+                        </span>
+                        <b class="whitespace-nowrap text-sm">₦{{ number_format((float)($option['delivery_fee_on_arrival_ngn'] ?? $option['shipping_fee_ngn']),2) }}</b>
                     </label>
                     @endforeach
                 </div>
                 <div class="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
                     <div class="flex justify-between"><span class="text-slate-500">Items subtotal</span><b>₦{{ number_format($subtotal,2) }}</b></div>
-                    <p class="text-xs text-slate-500">Shipping is added to your Paystack payment total. Customs charges may be assessed separately by destination authorities where applicable.</p>
+                    <p class="text-xs font-semibold text-emerald-700">Paystack will charge the product subtotal plus only any supplier freight marked as prepaid. Manual-product delivery fees are not included; pay those directly to the logistics provider on arrival.</p>
+                    <p class="text-xs text-slate-500">For mixed carts, CJ freight may be prepaid while manual-product delivery remains payable on arrival. Confirm the final courier fee and service availability before dispatch.</p>
                 </div>
-                <button class="mt-5 w-full rounded-xl bg-emerald-700 px-7 py-3.5 font-bold text-white">Continue to secure Paystack payment</button>
+                <button class="mt-5 w-full rounded-xl bg-emerald-700 px-7 py-3.5 font-bold text-white">Pay for product securely</button>
             </form>
             @elseif($shippingQuote)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Your shipping quote has expired. Recalculate it to continue.</div>
             @else
-                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Calculate shipping first. You will then be able to select a delivery service and continue to payment.</div>
+                <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Calculate shipping first. You will then see which amount is paid online and which delivery fee is paid to the courier on arrival.</div>
             @endif
         </div>
         <aside class="h-fit rounded-2xl bg-white p-5 sm:p-6">
