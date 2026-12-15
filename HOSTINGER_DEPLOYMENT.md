@@ -16,8 +16,8 @@ This is a Laravel 12 / PHP application. It is **not** a static HTML site; the we
 5. Copy `.env.example` to `.env` and set production values. Set `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL=https://veyorastore.online`.
 6. Set a secure `APP_KEY` (`php artisan key:generate` for a new installation). Never share or commit `.env`.
 7. Configure Supabase and Paystack server-side credentials in `.env`. Do not expose secret keys in browser JavaScript.
-8. For delivery pricing outside Oyo State, configure `GOOGLE_MAPS_DISTANCE_MATRIX_KEY` and enable the Google Distance Matrix API with billing. Set `VEYORA_SHIPPING_ORIGIN`, `VEYORA_SHIPPING_BASE_FEE_NGN`, and `VEYORA_SHIPPING_PER_KM_NGN` to your approved dispatch origin and rates. Without the Google key, a seller-set product shipping estimate is used as the fallback.
-9. Nigerian manual products use a single order-level fee: ₦2,500 for Ibadan and ₦5,000 for other Oyo State destinations. CJ shipping continues to use CJ freight quotes. International manual products require a seller-set shipping estimate until a courier aggregator is connected.
+8. Manual-product delivery is receiver-paid: buyers pay the product through Paystack and pay the logistics provider when the package arrives. Ibadan estimate: ₦2,500; other Oyo State estimate: ₦5,000. Other Nigerian destinations require a seller-set logistics estimate and confirmation before dispatch. No Google Maps API key or billing account is required.
+9. CJ supplier freight remains prepaid where required by CJ; it is included in the Paystack amount. Do not promise receiver-paid CJ freight unless the supplier/logistics service explicitly supports it.
 10. Run `php artisan storage:link` once so uploaded product images are publicly served, and ensure `storage/` and `bootstrap/cache/` are writable by the PHP process.
 11. Run `php artisan optimize:clear` then `php artisan config:cache` and `php artisan view:cache`.
 12. Enable HTTPS/SSL for `veyorastore.online` and test registration, login, product browsing, checkout, Paystack callback, and admin flows before announcing launch.
