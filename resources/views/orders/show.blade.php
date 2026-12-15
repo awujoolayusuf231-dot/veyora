@@ -15,7 +15,8 @@
         <div class="space-y-2 border-t border-slate-200 pt-4 text-sm"><div class="flex justify-between"><span class="text-slate-500">Items subtotal</span><b>₦{{ number_format((float)$order['subtotal'],2) }}</b></div><div class="flex justify-between"><span class="text-slate-500">Prepaid shipping · {{ $order['shipping_method'] ?? 'Delivery' }}</span><b>₦{{ number_format((float)$order['shipping_fee'],2) }}</b></div>
         @if((float)($order['delivery_fee_on_arrival'] ?? 0) > 0)
             <div class="flex justify-between gap-4 text-emerald-700"><span>Delivery fee due to courier on arrival</span><b>₦{{ number_format((float)$order['delivery_fee_on_arrival'],2) }}</b></div>
-        @endif@if(!empty($order['shipping_estimate']))<p class="text-xs text-slate-500">Estimated transit: {{ $order['shipping_estimate'] }}</p>@endif</div><div class="mt-4 flex justify-between border-t border-slate-200 pt-4 text-lg font-black"><span>Order total</span><span>₦{{ number_format((float)$order['total'],2) }}</span></div>
+        @endif
+        @if(!empty($order['shipping_estimate']))<p class="text-xs text-slate-500">Estimated transit: {{ $order['shipping_estimate'] }}</p>@endif</div><div class="mt-4 flex justify-between border-t border-slate-200 pt-4 text-lg font-black"><span>Order total</span><span>₦{{ number_format((float)$order['total'],2) }}</span></div>
     </section>
 
     <section class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
