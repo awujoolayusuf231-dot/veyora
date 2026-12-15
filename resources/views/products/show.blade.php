@@ -1,0 +1,23 @@
+@extends('layout') @section('title',$product['name']) @section('content')<div class="grid gap-6 md:gap-10 lg:grid-cols-2"><div class="overflow-hidden rounded-2xl bg-white sm:rounded-3xl">@if($product['image_url'])<img src="{{ $product['image_url'] }}" alt="{{ $product['name'] }}" class="aspect-square w-full object-cover">@else<div class="flex aspect-square items-center justify-center text-8xl text-slate-200">◇</div>@endif</div><div class="py-1 sm:py-4"><a href="{{ route('products.index') }}" class="text-sm font-bold text-emerald-800">← Back to shop</a><p class="mt-5 text-xs sm:mt-8 font-extrabold uppercase tracking-[.2em] text-emerald-700">Marketplace product</p><h1 class="mt-3 text-2xl font-black tracking-tight sm:text-4xl">{{ $product['name'] }}</h1><p class="mt-4 text-2xl font-black sm:mt-5 sm:text-3xl">{{ $product['currency'] ?? 'NGN' }} {{ number_format((float)$product['price'],2) }}</p><p class="mt-5 leading-7 text-slate-600">{{ $product['description'] ?: 'Product details will be provided by the seller.' }}</p><div class="mt-6 grid gap-3 rounded-2xl bg-white p-4 text-sm sm:grid-cols-2"><div><span class="block text-xs font-bold uppercase tracking-wide text-slate-400">Ships from</span><b class="mt-1 block">{{ $product['origin_country'] ?? 'Supplier location pending' }}</b></div><div><span class="block text-xs font-bold uppercase tracking-wide text-slate-400">Delivery information</span><b class="mt-1 block">{{ $product['shipping_info'] ?? 'Confirm delivery estimate at checkout' }}</b></div></div><p class="mt-5 text-sm font-semibold {{ $product['stock_quantity']>0?'text-emerald-700':'text-red-600' }}">{{ $product['stock_quantity']>0 ? $product['stock_quantity'].' available' : 'Currently unavailable' }}</p>@php($variants = $product['source_variant_data'] ?? [])
+@if($product['stock_quantity']>0)
+<form method="POST" action="{{ route('cart.add',$product['id']) }}" class="mt-6 flex flex-col items-stretch gap-3 sm:mt-8">
+    @csrf
+    @if(($product['source_provider'] ?? '') === 'cj')
+        <label class="block text-sm font-bold">Choose product option
+            <select name="variant_id" required class="mt-2 w-full rounded-xl border border-slate-300 bg-white px-4 py-3">
+                <option value="">Select an available option</option>
+                @foreach($variants as $variant)
+                    <option value="{{ $variant['id'] ?? '' }}" @disabled((int)($variant['stock'] ?? 0) < 1)>
+                        {{ $variant['name'] ?? ($variant['sku'] ?? 'Variant') }}{{ !empty($variant['sku']) ? ' · '.$variant['sku'] : '' }} · {{ (int)($variant['stock'] ?? 0) }} available{{ isset($variant['price_ngn']) ? ' · ₦'.number_format((float)$variant['price_ngn'],2) : '' }}
+                    </option>
+                @endforeach
+            </select>
+        </label>
+        @if(!$variants)<p class="text-sm text-amber-700">Supplier options are being refreshed. Please check back shortly.</p>@endif
+    @endif
+    <div class="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+        <input type="number" name="quantity" value="1" min="1" max="20" class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 sm:w-24">
+        <button @disabled(($product['source_provider'] ?? '') === 'cj' && !$variants) class="rounded-xl bg-emerald-700 px-8 py-3.5 text-center font-bold text-white disabled:cursor-not-allowed disabled:opacity-50 sm:rounded-full">Add to cart</button>
+    </div>
+</form>
+@endif</div></div>@endsection

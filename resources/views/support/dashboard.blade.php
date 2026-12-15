@@ -1,0 +1,1 @@
+@extends('layout') @section('title','Support workspace') @section('content')<h1 class="text-4xl font-black">Support workspace</h1><p class="mt-3 text-slate-500">Customer support tools and ticket management will be added in a later module.</p>@endsection

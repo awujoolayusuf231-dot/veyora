@@ -1,0 +1,64 @@
+<?php
+use App\Http\Controllers\Auth\AuthController;
+use App\Http\Controllers\StoreController;
+use App\Http\Controllers\SupplierProductController;
+use App\Http\Controllers\PaystackController;
+use App\Http\Controllers\SupplierProfileController;
+use App\Http\Controllers\AdminController;
+use App\Http\Controllers\AdminSourcingController;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\SupplierOrderController;
+use Illuminate\Support\Facades\Route;
+Route::get('/', [StoreController::class,'index'])->name('home');
+Route::get('/payments/paystack/callback', [PaystackController::class,'callback'])->name('payments.paystack.callback');
+Route::post('/payments/paystack/webhook', [PaystackController::class,'webhook'])->name('payments.paystack.webhook');
+Route::get('/products',[StoreController::class,'products'])->name('products.index');
+Route::get('/products/{slug}',[StoreController::class,'show'])->name('products.show');
+Route::get('/cart',[StoreController::class,'cart'])->name('cart.index');
+Route::post('/cart/{id}',[StoreController::class,'addToCart'])->name('cart.add');
+Route::patch('/cart',[StoreController::class,'updateCart'])->name('cart.update');
+Route::middleware('supabase.guest')->group(function(){
+ Route::get('/register',[AuthController::class,'showRegister'])->name('register');
+ Route::post('/register',[AuthController::class,'register'])->middleware('throttle:5,1')->name('register.store');
+ Route::get('/login',[AuthController::class,'showLogin'])->name('login');
+ Route::get('/admin/login',[AuthController::class,'showAdminLogin'])->name('admin.login');
+ Route::post('/login',[AuthController::class,'login'])->middleware('throttle:8,1')->name('login.store');
+});
+Route::middleware('supabase.auth')->group(function(){
+ Route::post('/logout',[AuthController::class,'logout'])->name('logout');
+ Route::get('/account',[AccountController::class,'index'])->name('account');
+ Route::get('/checkout',[StoreController::class,'checkout'])->name('checkout');
+ Route::post('/checkout/shipping-quote',[StoreController::class,'quoteShipping'])->name('checkout.shipping-quote');
+ Route::post('/checkout',[StoreController::class,'placeOrder'])->name('checkout.place');
+ Route::get('/orders/{id}',[StoreController::class,'order'])->name('orders.show');
+});
+Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){
+ Route::get('/',fn()=>view('supplier.dashboard'))->name('dashboard');
+ Route::get('/profile',[SupplierProfileController::class,'edit'])->name('profile');
+ Route::post('/profile',[SupplierProfileController::class,'save'])->name('profile.save');
+ Route::get('/products',[SupplierProductController::class,'index'])->name('products');
+ Route::get('/products/create',[SupplierProductController::class,'create'])->name('products.create');
+ Route::post('/products',[SupplierProductController::class,'store'])->name('products.store');
+ Route::get('/orders',[SupplierOrderController::class,'index'])->name('orders');
+ Route::patch('/shipments/{id}',[SupplierOrderController::class,'updateShipment'])->name('shipments.update');
+});
+Route::view('/support','support.dashboard')->middleware('supabase.auth:support,admin')->name('support.dashboard');
+Route::middleware('supabase.auth:admin')->prefix('admin')->name('admin.')->group(function(){
+ Route::get('/',[AdminController::class,'index'])->name('dashboard');
+ Route::get('/products',[AdminController::class,'products'])->name('products');
+ Route::get('/products/create',[AdminController::class,'createProduct'])->name('products.create');
+ Route::post('/products',[AdminController::class,'storeProduct'])->name('products.store');
+ Route::patch('/products/{id}',[AdminController::class,'updateProduct'])->name('products.update');
+ Route::get('/suppliers',[AdminController::class,'suppliers'])->name('suppliers');
+ Route::patch('/suppliers/{id}',[AdminController::class,'updateSupplier'])->name('suppliers.update');
+ Route::get('/orders',[AdminController::class,'orders'])->name('orders');
+ Route::get('/inventory-issues',[AdminController::class,'inventoryIssues'])->name('inventory-issues');
+ Route::get('/integrations',[AdminController::class,'integrations'])->name('integrations');
+ Route::get('/sourcing',[AdminSourcingController::class,'index'])->name('sourcing');
+ Route::post('/sourcing/cj/import',[AdminSourcingController::class,'import'])->name('sourcing.import');
+ Route::patch('/orders/{id}',[AdminController::class,'updateOrder'])->name('orders.update');
+ Route::post('/orders/{id}/shipments',[AdminController::class,'createShipment'])->name('shipments.store');
+ Route::post('/orders/{id}/cj/create',[AdminController::class,'createCJOrders'])->name('orders.cj.create');
+ Route::post('/cj-fulfilments/{cjOrderId}/confirm-pay',[AdminController::class,'payCJOrder'])->name('cj.confirm-pay');
+ Route::post('/cj-fulfilments/{cjOrderId}/refresh',[AdminController::class,'refreshCJOrderStatus'])->name('cj.refresh');
+});

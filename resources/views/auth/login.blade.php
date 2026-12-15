@@ -1,0 +1,11 @@
+@extends('layout')
+@section('title', ($adminLogin ?? false) ? 'Administrator sign in' : 'Sign in — Veyora Market')
+@section('content')
+<section class="auth-layout"><div class="auth-story"><a href="{{ route('home') }}" class="auth-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a><p class="eyebrow">{{ ($adminLogin ?? false) ? 'PRIVATE OPERATIONS ACCESS' : 'WELCOME BACK TO VEYORA' }}</p>@if($adminLogin ?? false)<h1>Your marketplace.<br><em>Your command centre.</em></h1>@else<h1>Your next find is<br><em>still out there.</em></h1>@endif<p>{{ ($adminLogin ?? false) ? 'Sign in with an account that has administrator permissions to manage the Veyora marketplace.' : 'Sign in to pick up where you left off, review your orders and explore more.' }}</p><div class="auth-story-line"><span>VEYORA MARKET</span><i></i><span>{{ ($adminLogin ?? false) ? 'ADMIN STUDIO' : 'SHOP LOCAL. DISCOVER GLOBAL.' }}</span></div></div><div class="auth-panel"><div class="auth-form-head"><span class="auth-symbol">{{ ($adminLogin ?? false) ? 'V.' : '✳' }}</span><p class="eyebrow">{{ ($adminLogin ?? false) ? 'ADMINISTRATOR ACCESS' : 'MEMBER SIGN IN' }}</p><h2>{{ ($adminLogin ?? false) ? 'Sign in to admin' : 'Welcome back.' }}</h2><p>{{ ($adminLogin ?? false) ? 'This area is for approved Veyora administrators only.' : 'Enter your details to continue.' }}</p></div>
+<form method="POST" action="{{ route('login.store') }}" class="auth-form">@csrf @if($adminLogin ?? false)<input type="hidden" name="login_mode" value="admin">@endif
+<label for="email">Email address</label><input id="email" type="email" name="email" value="{{ old('email') }}" required autocomplete="username" placeholder="you@example.com">
+<label for="password">Password</label><input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Enter your password">
+<button type="submit">{{ ($adminLogin ?? false) ? 'Enter admin studio' : 'Sign in to Veyora' }} <span>↗</span></button></form>
+@if(!($adminLogin ?? false))<p class="auth-switch">New to Veyora? <a href="{{ route('register') }}">Create an account ↗</a></p>@else<p class="auth-switch"><a href="{{ route('login') }}">← Return to customer sign in</a></p>@endif
+</div></section>
+@endsection

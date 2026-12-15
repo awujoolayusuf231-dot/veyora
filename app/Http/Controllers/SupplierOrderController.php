@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Services\SupabaseData;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\View\View;
+use RuntimeException;
+
+class SupplierOrderController extends Controller
+{
+    public function index(SupabaseData $db): View
+    {
+        $token = (string) session('supabase.access_token');
+        $uid = (string) session('supabase.user.id');
+        $items = $db->select('order_items', ['select'=>'id,order_id,product_name,quantity,unit_price,line_total','supplier_id'=>'eq.'.$uid,'order'=>'order_id.desc','limit'=>500], $token);
+        $orderIds = array_values(array_unique(array_column($items, 'order_id')));
+        $orders = [];
+        $shipments = [];
+        if ($orderIds) {
+            $in = 'in.('.implode(',', $orderIds).')';
+            $orders = $db->select('orders', ['select'=>'id,order_number,status,payment_status,currency,shipping_name,shipping_phone,shipping_address,shipping_city,shipping_state,created_at','id'=>$in,'order'=>'created_at.desc'], $token);
+            $shipments = $db->select('shipments', ['select'=>'*','supplier_id'=>'eq.'.$uid,'order_id'=>$in,'order'=>'created_at.desc'], $token);
+        }
+        $itemsByOrder = [];
+        foreach ($items as $item) $itemsByOrder[$item['order_id']][] = $item;
+        $shipmentsByOrder = [];
+        foreach ($shipments as $shipment) $shipmentsByOrder[$shipment['order_id']][] = $shipment;
+        return view('supplier.orders', compact('orders','itemsByOrder','shipmentsByOrder'));
+    }
+
+    public function updateShipment(Request $request, string $id, SupabaseData $db): RedirectResponse
+    {
+        $data = $request->validate([
+            'carrier'=>'nullable|string|max:120',
+            'tracking_number'=>'nullable|string|max:180',
+            'tracking_url'=>'nullable|url|max:1000',
+            'status'=>'required|in:pending,ready_for_pickup,picked_up,in_transit,out_for_delivery,delivered,failed,returned',
+            'notes'=>'nullable|string|max:1000',
+            'estimated_delivery_at'=>'nullable|date',
+        ]);
+        if (in_array($data['status'], ['picked_up','in_transit','out_for_delivery','delivered'], true) && empty($data['tracking_number'])) {
+            return back()->withErrors(['shipment'=>'Add a tracking number before marking this shipment as dispatched.']);
+        }
+
+        $token = (string) session('supabase.access_token');
+        $supplierId = (string) session('supabase.user.id');
+        try {
+            $before = $db->select('shipments', ['select'=>'id,order_id,status','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$supplierId,'limit'=>1], $token);
+            abort_unless($before, 404);
+            $shipment = $before[0];
+            $oldStatus = (string) ($shipment['status'] ?? '');
+
+            if ($data['status'] === 'delivered') $data['delivered_at'] = now()->toIso8601String();
+            if (in_array($data['status'], ['picked_up','in_transit','out_for_delivery'], true)) $data['shipped_at'] = now()->toIso8601String();
+            $data['updated_at'] = now()->toIso8601String();
+            $db->update('shipments', ['id'=>'eq.'.$id,'supplier_id'=>'eq.'.$supplierId], $data, $token);
+
+            // Reconcile the parent order from all supplier shipment states.
+            $orderRows = $db->adminSelect('orders', ['select'=>'id,customer_id,payment_status,status,order_number','id'=>'eq.'.$shipment['order_id'],'limit'=>1]);
+            $order = $orderRows[0] ?? null;
+            if ($order && ($order['payment_status'] ?? '') === 'paid') {
+                $allShipments = $db->adminSelect('shipments', ['select'=>'id,status','order_id'=>'eq.'.$shipment['order_id']]);
+                $statuses = array_column($allShipments, 'status');
+                $nextOrderStatus = null;
+                if ($statuses && count(array_filter($statuses, fn($value) => $value === 'delivered')) === count($statuses)) {
+                    $nextOrderStatus = 'delivered';
+                } elseif (array_intersect($statuses, ['picked_up','in_transit','out_for_delivery','delivered'])) {
+                    $nextOrderStatus = 'shipped';
+                } elseif ($statuses) {
+                    $nextOrderStatus = 'processing';
+                }
+
+                if ($nextOrderStatus && $nextOrderStatus !== ($order['status'] ?? null)) {
+                    $db->adminUpdate('orders', ['id'=>'eq.'.$shipment['order_id']], ['status'=>$nextOrderStatus,'updated_at'=>now()->toIso8601String()]);
+                }
+
+                if ($oldStatus !== $data['status']) {
+                    $labels = [
+                        'pending'=>'Shipment pending', 'ready_for_pickup'=>'Ready for pickup',
+                        'picked_up'=>'Package picked up', 'in_transit'=>'Package in transit',
+                        'out_for_delivery'=>'Out for delivery', 'delivered'=>'Package delivered',
+                        'failed'=>'Delivery attempt failed', 'returned'=>'Package returned',
+                    ];
+                    $db->adminInsert('user_notifications', [
+                        'user_id'=>$order['customer_id'],
+                        'title'=>'Order '.$order['order_number'].' update',
+                        'message'=>$labels[$data['status']] ?? 'Your shipment status has changed.',
+                        'type'=>'order_update',
+                        'action_url'=>route('orders.show', $shipment['order_id']),
+                        'is_read'=>false,
+                    ]);
+                }
+            }
+
+            return back()->with('status','Shipment tracking updated and the customer order timeline has been refreshed.');
+        } catch (RuntimeException $e) {
+            report($e);
+            return back()->withErrors(['shipment'=>'Tracking was saved, but order status or customer notification could not be fully synchronized. Please check the admin order screen.']);
+        }
+    }
+}
