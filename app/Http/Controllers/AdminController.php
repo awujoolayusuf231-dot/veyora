@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Illuminate\Support\Facades\Storage;
 
 class AdminController extends Controller
 {
