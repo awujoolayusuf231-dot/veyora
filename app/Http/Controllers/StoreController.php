@@ -48,10 +48,10 @@ class StoreController extends Controller
     {
         $data = $request->validate([
             'quantity'=>['required','integer','min:1','max:20'],
-            'variant_id'=>['nullable','string','max:200'],
+            'variant_id'=>['nullable','string','max:200'],\n            'manual_options'=>['nullable','array'],\n            'manual_options.*'=>['string','max:120'],
         ]);
         $rows = $db->select('products', [
-            'select'=>'id,supplier_id,name,slug,price,currency,image_url,stock_quantity,origin_country,shipping_info,shipping_fee_ngn,source_provider,source_product_id,source_origin_country_code,source_variant_data',
+            'select'=>'id,supplier_id,name,slug,price,currency,image_url,stock_quantity,origin_country,shipping_info,shipping_fee_ngn,source_provider,source_product_id,source_origin_country_code,source_variant_data,manual_variants,gallery_images',
             'id'=>'eq.'.$id,'status'=>'eq.active','limit'=>1,
         ]);
         abort_unless($rows, 404);
