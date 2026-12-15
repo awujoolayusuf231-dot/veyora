@@ -44,3 +44,31 @@
 
 .source-variant-list{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.source-variant-list span{padding:5px 7px;background:#f1f0e9;color:#667365;font-size:7px;line-height:1.5}
 @media(max-width:767px){.source-variant-list{gap:4px}.source-variant-list span{font-size:6px;padding:4px 5px}}
+
+
+/* PWA and OneSignal controls; safe-area aware on small screens. */
+.veyora-notification-tools{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(78px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;max-width:min(92vw,360px)}
+.veyora-notification-tools button{border:1px solid #d8dfd5;border-radius:999px;padding:10px 13px;background:#073b2b;color:#fff;font-size:11px;font-weight:800;box-shadow:0 5px 18px #0b30221c}
+.veyora-notification-tools button[hidden]{display:none}
+.veyora-notification-tools button:disabled{opacity:.7}
+@media(max-width:767px){
+  html,body{max-width:100%;overflow-x:hidden}
+  .page-shell{width:100%;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  input,select,textarea,button{max-width:100%}
+  .auth-layout,.auth-panel,.auth-story{min-width:0;width:100%}
+  .auth-form input{min-width:0;width:100%;font-size:16px}
+  .auth-form button{width:100%;min-height:48px}
+  .veyora-notification-tools{right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
+  .veyora-notification-tools button{font-size:10px;padding:9px 11px}
+}
+
+
+/* Authenticated logout controls */
+.header-logout-form{display:inline-flex;align-items:center;margin:0}
+.header-logout-form button{border:0;background:transparent;cursor:pointer;font:inherit}
+.mobile-logout-form{display:inline-flex;align-items:center;margin:0}
+.mobile-logout-form button{border:0;background:transparent;cursor:pointer;font:inherit}
+@media(max-width:767px){
+  .mobile-header-actions{gap:10px;min-width:0}
+  .mobile-logout-form .mobile-signin{white-space:nowrap;padding:8px 9px}
+}

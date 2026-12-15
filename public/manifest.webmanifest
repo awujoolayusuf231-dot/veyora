@@ -1,0 +1,19 @@
+{
+  "name": "Veyora Market",
+  "short_name": "Veyora",
+  "description": "Discover products from Nigeria and across the world.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f5ef",
+  "theme_color": "#073b2b",
+  "icons": [
+    {
+      "src": "/images/veyora-pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

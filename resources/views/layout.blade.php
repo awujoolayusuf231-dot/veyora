@@ -6,7 +6,29 @@
     <title>@yield('title', config('marketplace.name').' — '.config('marketplace.tagline'))</title>
     <meta name="description" content="Discover products from Nigeria and across the world with Veyora Market.">
     <meta name="theme-color" content="#073b2b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/veyora-pwa-icon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/veyora-pwa-icon.svg') }}">
     @vite(['resources/css/app.css','resources/js/app.js'])
+    @if(config('onesignal.app_id'))
+        <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+        <script>
+            window.OneSignalDeferred = window.OneSignalDeferred || [];
+            window.OneSignalDeferred.push(async function (OneSignal) {
+                await OneSignal.init({
+                    appId: @json(config('onesignal.app_id')),
+                    serviceWorkerPath: 'OneSignalSDKWorker.js',
+                    serviceWorkerParam: { scope: '/' }
+                });
+                @if(session()->has('supabase.user.id'))
+                    await OneSignal.login(@json((string) session('supabase.user.id')));
+                @endif
+            });
+        </script>
+    @endif
 </head>
 <body class="veyora-body min-h-screen antialiased">
 @php($role = session('supabase.profile.role'))
@@ -19,6 +41,7 @@
             <a href="{{ route('cart.index') }}" class="header-icon-link" aria-label="Shopping cart"><span class="header-icon">♧</span><span>Cart</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>
             @if(session()->has('supabase'))
                 <a href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}" class="account-link"><span class="account-avatar">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</span><span><small>Welcome back</small><strong>{{ Str::limit(session('supabase.profile.full_name') ?: 'My account', 18) }}</strong></span></a>
+                <form method="POST" action="{{ route('logout') }}" class="header-logout-form js-onesignal-logout">@csrf<button type="submit" class="signin-link">Log out</button></form>
             @else
                 <a href="{{ route('login') }}" class="signin-link">Sign in</a><a href="{{ route('register') }}" class="join-button">Join Veyora <span>↗</span></a>
             @endif
@@ -27,7 +50,7 @@
     <div class="desktop-nav-row"><nav class="desktop-nav"><a href="{{ route('products.index') }}">Shop all</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a><a href="{{ route('products.index') }}#collections">Collections</a></nav><div class="desktop-nav-right">@if(session()->has('supabase') && in_array($role,['supplier','admin']))<a href="{{ route('supplier.dashboard') }}">Supplier hub</a>@endif @if($role==='admin')<a href="{{ route('admin.dashboard') }}">Admin studio</a>@endif <span>SHOP LOCAL. DISCOVER GLOBAL.</span></div></div>
 </header>
 <header class="mobile-header">
-    <div class="mobile-header-top"><a href="{{ route('home') }}" class="mobile-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a><div class="mobile-header-actions"><a href="{{ route('cart.index') }}" class="mobile-cart" aria-label="Cart">♧<b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>@if(session()->has('supabase'))<a class="mobile-profile" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a>@else<a href="{{ route('login') }}" class="mobile-signin">Sign in</a>@endif</div></div>
+    <div class="mobile-header-top"><a href="{{ route('home') }}" class="mobile-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a><div class="mobile-header-actions"><a href="{{ route('cart.index') }}" class="mobile-cart" aria-label="Cart">♧<b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>@if(session()->has('supabase'))<a class="mobile-profile" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a><form method="POST" action="{{ route('logout') }}" class="mobile-logout-form js-onesignal-logout">@csrf<button type="submit" class="mobile-signin">Log out</button></form>@else<a href="{{ route('login') }}" class="mobile-signin">Sign in</a>@endif</div></div>
     <form action="{{ route('products.index') }}" method="GET" class="mobile-search"><span>⌕</span><input name="q" value="{{ request('q') }}" placeholder="What are you looking for?"><button aria-label="Search">↗</button></form>
     <nav class="mobile-quick-links"><a href="{{ route('products.index') }}">Explore all</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a></nav>
 </header>
@@ -37,5 +60,14 @@
     @yield('content')
 </main>
 <footer class="desktop-footer"><div class="footer-main"><div class="footer-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"><p>Good finds, from closer to home and further afield.</p></div><div><small>EXPLORE</small><a href="{{ route('products.index') }}">Shop all products</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">International finds</a></div><div><small>YOUR VEYORA</small><a href="{{ route('account') }}">My account</a><a href="{{ route('cart.index') }}">Shopping cart</a><a href="{{ route('register') }}">Create account</a></div><div><small>WE ARE HERE</small><p>Questions about shopping or an order?</p><a class="footer-whatsapp" href="https://wa.me/{{ config('marketplace.whatsapp') }}" target="_blank" rel="noopener">Talk to our team ↗</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ config('marketplace.name') }}. All rights reserved.</span><span>{{ config('marketplace.tagline') }}</span></div></footer>
+@if(config('onesignal.app_id'))
+<div class="veyora-notification-tools" aria-label="Notification preferences">
+    <button type="button" id="veyora-install-app" hidden>Install Veyora</button>
+    <button type="button" id="veyora-push-optin">Enable push alerts</button>
+    @if(session('supabase.user.email'))
+    <button type="button" id="veyora-email-optin" data-email="{{ session('supabase.user.email') }}">Subscribe to email updates</button>
+    @endif
+</div>
+@endif
 <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'active' : '' }}"><span>⌂</span><small>Home</small></a><a href="{{ route('products.index') }}" class="{{ request()->routeIs('products.*') ? 'active' : '' }}"><span>⌕</span><small>Discover</small></a><a href="{{ route('cart.index') }}" class="{{ request()->routeIs('cart.*') || request()->routeIs('checkout*') ? 'active' : '' }}"><span>♧</span><small>Bag</small></a><a href="{{ session()->has('supabase') ? ($role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account'))) : route('login') }}" class="{{ request()->routeIs('account') || request()->routeIs('supplier.*') || request()->routeIs('admin.*') || request()->routeIs('login') ? 'active' : '' }}"><span>◉</span><small>{{ $role==='admin' ? 'Admin' : ($role==='supplier' ? 'Store' : 'You') }}</small></a></nav>
 </body></html>
