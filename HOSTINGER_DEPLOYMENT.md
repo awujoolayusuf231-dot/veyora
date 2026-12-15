@@ -5,7 +5,7 @@ This is a Laravel 12 / PHP application. It is **not** a static HTML site; the we
 ## Required hosting setup
 - PHP 8.4.1+ (required by the currently locked Symfony 8.2 packages) and Laravel-required PHP extensions.
 - Composer 2 and SSH/Terminal access strongly recommended.
-- Set the subdomain `veyora.trustall.online` document root to this project's `public/` directory.
+- Set the domain `veyorastore.online` document root to this project's `public/` directory.
 - Keep `.env`, `app/`, `bootstrap/`, `config/`, `database/`, `resources/`, `routes/`, `storage/`, and `vendor/` outside the public web root.
 
 ## Deployment steps
@@ -13,9 +13,9 @@ This is a Laravel 12 / PHP application. It is **not** a static HTML site; the we
 2. Configure the subdomain document root to `<project-root>/public`.
 3. From the project root, run `composer install --no-dev --prefer-dist --optimize-autoloader`.
 4. The production frontend assets are committed under `public/build/`, so Node.js is not required on the hosting plan. Whenever frontend source changes, run `npm ci --include=dev` and `npm run build` before committing and pushing.
-5. Copy `.env.example` to `.env` and set production values. Set `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL=https://veyora.trustall.online`.
+5. Copy `.env.example` to `.env` and set production values. Set `APP_ENV=production`, `APP_DEBUG=false`, and `APP_URL=https://veyorastore.online`.
 6. Set a secure `APP_KEY` (`php artisan key:generate` for a new installation). Never share or commit `.env`.
-7. Configure Supabase and Paystack server-side credentials in `.env`. Do not expose secret keys in browser JavaScript.
+7. Configure Supabase and Paystack server-side credentials in `.env`. Do not expose secret keys in browser JavaScript.\n8. For delivery pricing outside Oyo State, configure `GOOGLE_MAPS_DISTANCE_MATRIX_KEY` and enable the Google Distance Matrix API with billing. Set `VEYORA_SHIPPING_ORIGIN`, `VEYORA_SHIPPING_BASE_FEE_NGN`, and `VEYORA_SHIPPING_PER_KM_NGN` to your approved dispatch origin and rates. Without the Google key, a seller-set product shipping estimate is used as the fallback.\n9. Nigerian manual products use a single order-level fee: ₦2,500 for Ibadan and ₦5,000 for other Oyo State destinations. CJ shipping continues to use CJ freight quotes. International manual products require a seller-set shipping estimate until a courier aggregator is connected.
 8. Ensure `storage/` and `bootstrap/cache/` are writable by the PHP process.
 9. Run `php artisan optimize:clear` then `php artisan config:cache` and `php artisan view:cache`.
 10. Enable HTTPS/SSL for the subdomain and test registration, login, product browsing, checkout, Paystack callback, and admin flows before announcing launch.
