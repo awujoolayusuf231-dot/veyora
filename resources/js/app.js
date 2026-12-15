@@ -15,10 +15,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (pushButton) {
         pushButton.addEventListener('click', async () => {
-            if (!window.OneSignalDeferred) return;
-            window.OneSignalDeferred.push(async (OneSignal) => {
-                await OneSignal.Notifications.requestPermission();
-            });
+            const originalLabel = 'Turn on notifications';
+            pushButton.disabled = true;
+            pushButton.textContent = 'Opening permission…';
+            try {
+                if (!window.OneSignalDeferred) throw new Error('Notification service is not available yet. Refresh the page and try again.');
+                window.OneSignalDeferred.push(async (OneSignal) => {
+                    try {
+                        await OneSignal.Notifications.requestPermission();
+                        const permission = window.Notification?.permission;
+                        if (permission === 'granted') {
+                            pushButton.textContent = 'Notifications enabled';
+                        } else if (permission === 'denied') {
+                            pushButton.textContent = 'Allow notifications in browser settings';
+                        } else {
+                            pushButton.textContent = originalLabel;
+                            pushButton.disabled = false;
+                        }
+                    } catch (error) {
+                        console.error('Veyora notification opt-in failed:', error);
+                        pushButton.textContent = 'Try notifications again';
+                        pushButton.disabled = false;
+                    }
+                });
+            } catch (error) {
+                console.error('Veyora notification setup failed:', error);
+                pushButton.textContent = 'Try notifications again';
+                pushButton.disabled = false;
+            }
         });
     }
 
@@ -28,9 +52,14 @@ document.addEventListener('DOMContentLoaded', () => {
             window.OneSignalDeferred.push(async (OneSignal) => {
                 const email = emailButton.dataset.email;
                 if (!email) return;
-                await OneSignal.User.addEmail(email);
-                emailButton.textContent = 'Email updates enabled';
-                emailButton.disabled = true;
+                try {
+                    await OneSignal.User.addEmail(email);
+                    emailButton.textContent = 'Email updates enabled';
+                    emailButton.disabled = true;
+                } catch (error) {
+                    console.error('Veyora email opt-in failed:', error);
+                    emailButton.textContent = 'Try email updates again';
+                }
             });
         });
     }
