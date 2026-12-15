@@ -60,7 +60,7 @@ class SupplierProductController extends Controller
                 'description'=>$data['description'] ?? null,'price'=>$data['price'],
                 'stock_quantity'=>$data['stock_quantity'],'category_id'=>$data['category_id'] ?? null,
                 'image_url'=>$gallery[0] ?? null,'gallery_images'=>$gallery,'manual_variants'=>$variants,
-                'origin_country'=>$data['origin_country'],'shipping_info'=>$data['shipping_info'] ?? null,
+                'origin_country'=>$data['origin_country'],'shipping_info'=>$data['shipping_info'] ?? null,'shipping_fee_ngn'=>round((float)($data['shipping_fee_ngn'] ?? 0),2),
                 'source_provider'=>'manual','currency'=>'NGN','status'=>'draft',
             ], $this->token());
             return redirect()->route('supplier.products')->with('status','Product saved as draft. You can edit it from your product list.');
