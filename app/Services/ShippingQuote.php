@@ -12,11 +12,12 @@ class ShippingQuote
      * Outside Oyo, Google Distance Matrix supplies road distance; the configurable
      * Veyora estimate is not represented as a courier's confirmed tariff.
      */
-    public function manualOrderFee(array $destination): array
+    public function manualOrderFee(array $destination, float $fallbackFee = 0): array
     {
         $country = strtoupper((string) ($destination['shipping_country_code'] ?? 'NG'));
         if ($country !== 'NG') {
-            throw new RuntimeException('Manual-product international delivery needs a confirmed courier quote. Please contact support before payment.');
+            if ($fallbackFee > 0) return ['fee'=>$fallbackFee, 'method'=>'Seller-set International Delivery Estimate', 'estimate'=>'Seller-provided shipping estimate; final courier service is confirmed before dispatch.', 'distance_km'=>null];
+            throw new RuntimeException('International delivery for this manual product needs a seller-set shipping estimate. Please contact the seller before payment.');
         }
 
         $state = mb_strtolower(trim((string) ($destination['shipping_state'] ?? '')));
@@ -32,7 +33,8 @@ class ShippingQuote
 
         $key = (string) config('veyora_shipping.google_maps_key');
         if ($key === '') {
-            throw new RuntimeException('Road-distance delivery pricing is not configured for this destination yet. Please contact Veyora support for a delivery quote.');
+            if ($fallbackFee > 0) return ['fee'=>$fallbackFee, 'method'=>'Seller-set Nationwide Delivery Estimate', 'estimate'=>'Seller-provided delivery estimate; confirm courier fee before dispatch.', 'distance_km'=>null];
+            throw new RuntimeException('Road-distance pricing is not configured for this destination. Add a Google Maps Distance Matrix key or a seller-set shipping estimate.');
         }
 
         $origin = (string) config('veyora_shipping.origin', 'Ibadan, Oyo State, Nigeria');
