@@ -29,3 +29,13 @@ This is a Laravel 12 / PHP application. It is **not** a static HTML site; the we
 - Supabase is the marketplace data backend. Confirm the correct Supabase project, schema migrations, Auth settings, and production keys before accepting orders.
 - Paystack and CJ integrations require valid production credentials and end-to-end testing. A successful deployment does not by itself prove those integrations are live.
 - If Hostinger's plan does not permit setting the subdomain document root to `public/`, do not expose the Laravel project root or `.env`. Use Hostinger's supported Laravel deployment layout or a VPS instead.
+
+
+## Multi-provider logistics foundation
+- Veyora owns its waybill reference (VEY-WB-*). A courier's order/tracking code is stored separately.
+- The GoFlow connector submits a separate courier delivery note using its documented signed order.created webhook. It does not replace Veyora's waybill.
+- Keep GOFLOW_ENABLED=false until GoFlow issues merchant credentials and confirms the receiver-pays-delivery-only workflow for Veyora. Configure GOFLOW_WEBHOOK_SECRET only in Hostinger's server-side .env; never commit it.
+- GOFLOW_RECEIVER_PAID_CONFIRMED must remain false until GoFlow confirms that the rider will collect only the delivery fee (not product value) from the recipient. Do not expose GoFlow as a checkout option before that confirmation.
+- Apply database/supabase/veyora_multi_logistics.sql to the existing Supabase project before deploying code that writes the new order fields. The migration is additive and does not alter RLS.
+- GIG Logistics and Kwik are future adapters, not live connectors. Kwik's published COD service has merchant cash-collection restrictions and fees; do not treat it as equivalent to delivery-fee-only collection without a written partner agreement.
+- No provider quote should be shown as live unless it comes from that provider's authenticated quote API. GoFlow's currently documented custom-store webhook creates an order and returns a courier code; it is not a documented live rate-quote endpoint.
