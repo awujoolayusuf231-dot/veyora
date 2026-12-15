@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!selected) return;
         const payNow = document.getElementById('veyora-pay-now-total');
         const onArrival = document.getElementById('veyora-arrival-total');
-        if (payNow) payNow.textContent = money(0 + {{ $subtotal }} + Number(selected.dataset.payNowShipping || 0));
+        if (payNow) payNow.textContent = money({{ $subtotal }} + Number(selected.dataset.payNowShipping || 0));
         if (onArrival) onArrival.textContent = money(Number(selected.dataset.deliveryOnArrival || 0));
     };
     form.querySelectorAll('input[name="shipping_method"]').forEach((radio) => radio.addEventListener('change', updateSummary));
