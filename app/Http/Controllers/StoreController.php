@@ -166,6 +166,7 @@ class StoreController extends Controller
         try {
             $cjGroups = [];
             $manualShippingNgn = 0.0;
+            $manualShippingFallbackNgn = 0.0;
             $hasManualItems = false;
             foreach ($cart as $item) {
                 if (($item['source_provider'] ?? 'manual') === 'cj') {
@@ -176,7 +177,8 @@ class StoreController extends Controller
                     }
                     $cjGroups[$origin][] = ['vid'=>$variant,'quantity'=>(int)$item['quantity']];
                 } else {
-                    $hasManualItems = true;\n                    $manualShippingFallbackNgn = max($manualShippingFallbackNgn, (float) ($item['shipping_fee_ngn'] ?? 0));
+                    $hasManualItems = true;
+                    $manualShippingFallbackNgn = max($manualShippingFallbackNgn, (float) ($item['shipping_fee_ngn'] ?? 0));
                 }
             }
 
