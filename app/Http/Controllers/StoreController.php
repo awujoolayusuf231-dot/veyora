@@ -95,7 +95,7 @@ class StoreController extends Controller
         $cartKey = $id.($variantId ? ':'.$variantId : '');
         $existingQuantity = (int) ($cart[$cartKey]['quantity'] ?? 0);
         $newQuantity = min(20, $existingQuantity + (int) $data['quantity']);
-        $available = $selectedVariant ? (int) ($selectedVariant['stock'] ?? 0) : (int) $product['stock_quantity'];
+        $available = $selectedVariant && isset($selectedVariant['stock']) ? (int) $selectedVariant['stock'] : (int) $product['stock_quantity'];
         if ($newQuantity > $available) return back()->withErrors(['cart'=>'Your cart quantity would exceed available stock.']);
 
         $retailPrice = $selectedVariant && isset($selectedVariant['price_ngn'])
