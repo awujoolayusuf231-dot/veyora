@@ -59,3 +59,30 @@ window.addEventListener('appinstalled', () => {
     document.documentElement.classList.remove('pwa-install-available');
     if (installButton) installButton.hidden = true;
 });
+
+
+// Clear the OneSignal external identity before Laravel destroys the session.
+// If the SDK is unavailable or logout fails, always allow the server logout.
+document.querySelectorAll('form.js-onesignal-logout').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+        if (!window.OneSignalDeferred) return;
+        event.preventDefault();
+        let submitted = false;
+        const submitToServer = () => {
+            if (submitted) return;
+            submitted = true;
+            form.submit();
+        };
+        const fallback = window.setTimeout(submitToServer, 1500);
+        window.OneSignalDeferred.push(async (OneSignal) => {
+            try {
+                await OneSignal.logout();
+            } catch (error) {
+                console.warn('OneSignal logout did not complete:', error);
+            } finally {
+                window.clearTimeout(fallback);
+                submitToServer();
+            }
+        });
+    });
+});
