@@ -6,17 +6,17 @@ use Illuminate\\Http\\Request;
 use Illuminate\\Support\\Str;
 use Illuminate\\View\\View;
 use Illuminate\\Http\\RedirectResponse;
-use RuntimeException;
+use RuntimeException;\nuse Illuminate\\Support\\Facades\\Storage;
 
 class SupplierProductController extends Controller
 {
     private function token(): string { return (string) session('supabase.access_token'); }
     private function ownerId(): string { return (string) session('supabase.user.id'); }
 
-    private function gallery(array $data): array
+    private function gallery(Request $request, array $data): array
     {
         $lines = preg_split('/\\r\\n|\\r|\\n/', (string) ($data['image_urls'] ?? ''));
-        return array_values(array_unique(array_filter(array_map('trim', $lines), fn($url) => filter_var($url, FILTER_VALIDATE_URL))));
+        $urls = array_values(array_filter(array_map('trim', $lines), fn($url) => filter_var($url, FILTER_VALIDATE_URL)));\n        foreach ($request->file('images', []) as $file) { $path = $file->store('products', 'public'); $urls[] = Storage::disk('public')->url($path); }\n        return array_values(array_unique($urls));
     }
 
     private function variants(array $data): array
@@ -49,9 +49,9 @@ class SupplierProductController extends Controller
             'price'=>'required|numeric|min:1','stock_quantity'=>'required|integer|min:0',
             'category_id'=>'nullable|integer','origin_country'=>'required|string|max:100',
             'shipping_info'=>'nullable|string|max:1000','shipping_fee_ngn'=>'nullable|numeric|min:0|max:1000000000','image_urls'=>'nullable|string|max:12000',
-            'variant_lines'=>'nullable|string|max:4000',
+            'variant_lines'=>'nullable|string|max:4000',\n            'images'=>'nullable|array|max:10','images.*'=>'image|max:5120',
         ]);
-        $gallery = $this->gallery($data);
+        $gallery = $this->gallery($request, $data);
         $variants = $this->variants($data);
         $slug = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
         try {
