@@ -14,12 +14,9 @@
     <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}">
     @vite(['resources/css/app.css','resources/js/app.js'])
     <style>
-.veyora-notification-tools{position:fixed;right:14px;bottom:88px;z-index:70;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:min(92vw,390px);padding:8px;border:1px solid #dce3d8;border-radius:12px;background:rgba(250,249,244,.97);box-shadow:0 8px 24px #173e2c18}
-.veyora-notification-tools button{min-height:38px;padding:9px 13px;border:1px solid #d8dfd5;border-radius:999px;background:#073b2b;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
-.veyora-notification-tools button:disabled{opacity:.75}
 .mobile-logout-form{display:inline-flex!important;align-items:center;margin:0}
 .mobile-logout-form .mobile-signin{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:8px 11px;border:1px solid #cbd8ca;border-radius:999px;background:#e8eee6;color:#073b2b;font-size:10px;font-weight:900;white-space:nowrap}
-@media(max-width:767px){.veyora-notification-tools{left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));justify-content:center;max-width:none}.veyora-notification-tools button{flex:1 1 auto}.mobile-header-actions{gap:10px;min-width:0}}
+@media(max-width:767px){.mobile-header-actions{gap:10px;min-width:0}}
 </style>
     @if(config('onesignal.app_id'))
         <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
