@@ -365,7 +365,7 @@ class StoreController extends Controller
                 session()->forget(['cart','checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
                 return redirect()->away($payment['authorization_url']);
             });
-        } catch (\Illuminate\Cache\LockTimeoutException $e) {
+        } catch (\Illuminate\Contracts\Cache\LockTimeoutException $e) {
             return redirect()->route('checkout')->withErrors(['checkout'=>'Your payment is already being prepared. Please wait and check your orders before trying again.']);
         } catch (\Throwable $e) {
             report($e);
