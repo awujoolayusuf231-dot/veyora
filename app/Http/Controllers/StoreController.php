@@ -176,11 +176,11 @@ class StoreController extends Controller
                     }
                     $cjGroups[$origin][] = ['vid'=>$variant,'quantity'=>(int)$item['quantity']];
                 } else {
-                    $hasManualItems = true;
+                    $hasManualItems = true;\n                    $manualShippingFallbackNgn = max($manualShippingFallbackNgn, (float) ($item['shipping_fee_ngn'] ?? 0));
                 }
             }
 
-            $manualShipping = $hasManualItems ? $shipping->manualOrderFee($details) : null;
+            $manualShipping = $hasManualItems ? $shipping->manualOrderFee($details, $manualShippingFallbackNgn) : null;
             $manualShippingNgn = (float) ($manualShipping['fee'] ?? 0);
 
             $options = [];
