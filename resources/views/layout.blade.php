@@ -61,9 +61,10 @@
 <footer class="desktop-footer"><div class="footer-main"><div class="footer-brand"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"><p>Good finds, from closer to home and further afield.</p></div><div><small>EXPLORE</small><a href="{{ route('products.index') }}">Shop all products</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">International finds</a></div><div><small>YOUR VEYORA</small><a href="{{ route('account') }}">My account</a><a href="{{ route('cart.index') }}">Shopping cart</a><a href="{{ route('register') }}">Create account</a></div><div><small>WE ARE HERE</small><p>Questions about shopping or an order?</p><a class="footer-whatsapp" href="https://wa.me/{{ config('marketplace.whatsapp') }}" target="_blank" rel="noopener">Talk to our team ↗</a></div></div><div class="footer-bottom"><span>© {{ date('Y') }} {{ config('marketplace.name') }}. All rights reserved.</span><span>{{ config('marketplace.tagline') }}</span></div></footer>
 @if(config('onesignal.app_id'))
 <div class="veyora-notification-tools" aria-label="Notification preferences">
+    <button type="button" id="veyora-install-app" hidden>Install Veyora</button>
     <button type="button" id="veyora-push-optin">Enable push alerts</button>
     @if(session('supabase.user.email'))
-    <button type="button" id="veyora-email-optin">Subscribe to email updates</button>
+    <button type="button" id="veyora-email-optin" data-email="{{ session('supabase.user.email') }}">Subscribe to email updates</button>
     @endif
 </div>
 @endif
