@@ -41,7 +41,7 @@ class StoreController extends Controller
         if (is_string($product['source_variant_data'] ?? null)) {
             $product['source_variant_data'] = json_decode($product['source_variant_data'], true) ?: [];
         }
-        return view('products.show', ['product'=>$product]);
+        $gallery = $product['gallery_images'] ?? [];\n        if (is_string($gallery)) $gallery = json_decode($gallery, true) ?: [];\n        $product['gallery_images'] = array_values(array_unique(array_filter(array_merge([$product['image_url'] ?? null], $gallery))));\n        return view('products.show', ['product'=>$product]);
     }
 
     public function addToCart(Request $request, string $id, SupabaseData $db): RedirectResponse
