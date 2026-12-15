@@ -2,6 +2,7 @@
 @section('title','Checkout')
 @section('content')
 @php($subtotal = array_sum(array_map(fn($i)=>$i['price']*$i['quantity'],$cart)))
+@php($firstShippingOption = $shippingQuote['options'][0] ?? [])
 <section class="mx-auto max-w-6xl">
     <h1 class="text-3xl font-black tracking-tight sm:text-4xl">Checkout</h1>
     <p class="mt-2 text-slate-500">Enter your delivery destination to see available delivery options. For Veyora manual products, you pay for the product online and pay delivery to the logistics provider when your package arrives.</p>
@@ -35,7 +36,7 @@
                 <div class="mt-4 space-y-3">
                     @foreach($shippingQuote['options'] as $option)
                     <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4 hover:border-emerald-500">
-                        <input type="radio" name="shipping_method" value="{{ $option['key'] }}" required class="mt-1" @checked($loop->first)>
+                        <input type="radio" name="shipping_method" value="{{ $option['key'] }}" required class="mt-1" data-pay-now-shipping="{{ (float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']) }}" data-delivery-on-arrival="{{ (float)($option['delivery_fee_on_arrival_ngn'] ?? 0) }}" @checked($loop->first)>
                         <span class="min-w-0 flex-1">
                             <span class="block font-bold">{{ $option['name'] }}</span>
                             <span class="mt-1 block text-xs text-slate-500">{{ $option['estimate'] ?? 'Delivery estimate unavailable' }}</span>
@@ -50,6 +51,11 @@
                         <b class="whitespace-nowrap text-sm text-slate-800">₦{{ number_format((float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']),2) }}</b>
                     </label>
                     @endforeach
+                </div>
+                <div class="mt-5 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+                    <div class="flex items-center justify-between gap-4 text-sm"><span class="font-semibold text-slate-600">Pay online now</span><strong id="veyora-pay-now-total" class="text-lg font-black text-emerald-900">₦{{ number_format($subtotal + (float)($firstShippingOption['pay_now_shipping_fee_ngn'] ?? $firstShippingOption['shipping_fee_ngn'] ?? 0), 2) }}</strong></div>
+                    <div class="mt-2 flex items-center justify-between gap-4 text-sm"><span class="text-slate-500">Delivery fee on arrival</span><strong id="veyora-arrival-total" class="font-bold text-slate-800">₦{{ number_format((float)($firstShippingOption['delivery_fee_on_arrival_ngn'] ?? 0), 2) }}</strong></div>
+                    <p class="mt-2 text-xs leading-5 text-slate-500">Only the online amount is charged by Paystack. Any arrival fee is paid directly to the courier when your parcel is delivered.</p>
                 </div>
                 <div class="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
                     <div class="flex justify-between"><span class="text-slate-500">Items subtotal</span><b>₦{{ number_format($subtotal,2) }}</b></div>
@@ -72,7 +78,6 @@
             @endforeach
             <div class="mt-5 flex justify-between border-t pt-4 font-black"><span>Subtotal</span><span>₦{{ number_format($subtotal,2) }}</span></div>
             @if($shippingQuote && (int)($shippingQuote['expires_at'] ?? 0) >= now()->timestamp)
-                @php($selectedOption = $shippingQuote['options'][0] ?? [])
                 <p class="mt-2 text-xs text-slate-500">Select a delivery option to see the final Paystack amount and any delivery fee payable on arrival.</p>
             @endif
             @if($shippingQuote && (int)($shippingQuote['expires_at'] ?? 0) >= now()->timestamp)<p class="mt-2 text-xs text-emerald-700">Shipping options calculated and ready for selection.</p>@else<p class="mt-2 text-xs text-slate-500">Shipping will appear after you calculate options.</p>@endif
@@ -84,6 +89,17 @@ document.addEventListener('DOMContentLoaded', function () {
     const form = document.getElementById('veyora-payment-form');
     const button = document.getElementById('veyora-pay-button');
     if (!form || !button) return;
+    const money = (amount) => new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(amount);
+    const updateSummary = () => {
+        const selected = form.querySelector('input[name="shipping_method"]:checked');
+        if (!selected) return;
+        const payNow = document.getElementById('veyora-pay-now-total');
+        const onArrival = document.getElementById('veyora-arrival-total');
+        if (payNow) payNow.textContent = money(0 + {{ $subtotal }} + Number(selected.dataset.payNowShipping || 0));
+        if (onArrival) onArrival.textContent = money(Number(selected.dataset.deliveryOnArrival || 0));
+    };
+    form.querySelectorAll('input[name="shipping_method"]').forEach((radio) => radio.addEventListener('change', updateSummary));
+    updateSummary();
     form.addEventListener('submit', function (event) {
         if (form.dataset.submitting === 'true') { event.preventDefault(); return; }
         form.dataset.submitting = 'true';
