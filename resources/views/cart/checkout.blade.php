@@ -28,7 +28,7 @@
             </form>
 
             @if($shippingQuote && (int)($shippingQuote['expires_at'] ?? 0) >= now()->timestamp)
-            <form method="POST" action="{{ route('checkout.place') }}" class="rounded-2xl border border-emerald-200 bg-white p-4 sm:p-6">
+            <form method="POST" action="{{ route('checkout.place') }}" id="veyora-payment-form" class="rounded-2xl border border-emerald-200 bg-white p-4 sm:p-6 shadow-sm">
                 @csrf
                 <p class="text-xs font-extrabold uppercase tracking-widest text-emerald-700">Step 2</p>
                 <h2 class="mt-1 text-xl font-black">Choose delivery method</h2>
@@ -47,7 +47,7 @@
                             @endif
                             <span class="mt-1 block text-xs text-slate-500">{{ $option['payment_timing'] ?? 'Delivery payment timing is confirmed by the logistics provider.' }}</span>
                         </span>
-                        <b class="whitespace-nowrap text-sm">₦{{ number_format((float)($option['delivery_fee_on_arrival_ngn'] ?? $option['shipping_fee_ngn']),2) }}</b>
+                        <b class="whitespace-nowrap text-sm text-slate-800">₦{{ number_format((float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']),2) }}</b>
                     </label>
                     @endforeach
                 </div>
@@ -56,7 +56,8 @@
                     <p class="text-xs font-semibold text-emerald-700">Paystack will charge the product subtotal plus only any supplier freight marked as prepaid. Manual-product delivery fees are not included; pay those directly to the logistics provider on arrival.</p>
                     <p class="text-xs text-slate-500">For mixed carts, CJ freight may be prepaid while manual-product delivery remains payable on arrival. Confirm the final courier fee and service availability before dispatch.</p>
                 </div>
-                <button class="mt-5 w-full rounded-xl bg-emerald-700 px-7 py-3.5 font-bold text-white">Pay for product securely</button>
+                <button type="submit" id="veyora-pay-button" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-7 py-4 font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-70"><span>Continue to secure payment</span><span aria-hidden="true">→</span></button>
+                <p class="mt-3 text-center text-xs text-slate-500">Your order is protected against duplicate checkout submissions. You will return to your order confirmation after Paystack verifies payment.</p>
             </form>
             @elseif($shippingQuote)
                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Your shipping quote has expired. Recalculate it to continue.</div>
@@ -70,8 +71,25 @@
                 <div class="mt-4 flex justify-between gap-3 text-sm"><span>{{ $item['name'] }} × {{ $item['quantity'] }}@if(!empty($item['selected_variant_name']))<small class="block text-slate-500">{{ $item['selected_variant_name'] }}</small>@endif</span><b class="whitespace-nowrap">₦{{ number_format($item['price']*$item['quantity'],2) }}</b></div>
             @endforeach
             <div class="mt-5 flex justify-between border-t pt-4 font-black"><span>Subtotal</span><span>₦{{ number_format($subtotal,2) }}</span></div>
+            @if($shippingQuote && (int)($shippingQuote['expires_at'] ?? 0) >= now()->timestamp)
+                @php($selectedOption = $shippingQuote['options'][0] ?? [])
+                <p class="mt-2 text-xs text-slate-500">Select a delivery option to see the final Paystack amount and any delivery fee payable on arrival.</p>
+            @endif
             @if($shippingQuote && (int)($shippingQuote['expires_at'] ?? 0) >= now()->timestamp)<p class="mt-2 text-xs text-emerald-700">Shipping options calculated and ready for selection.</p>@else<p class="mt-2 text-xs text-slate-500">Shipping will appear after you calculate options.</p>@endif
         </aside>
     </div>
 </section>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const form = document.getElementById('veyora-payment-form');
+    const button = document.getElementById('veyora-pay-button');
+    if (!form || !button) return;
+    form.addEventListener('submit', function (event) {
+        if (form.dataset.submitting === 'true') { event.preventDefault(); return; }
+        form.dataset.submitting = 'true';
+        button.disabled = true;
+        button.querySelector('span').textContent = 'Preparing secure payment…';
+    });
+});
+</script>
 @endsection
