@@ -6,7 +6,25 @@
     <title>@yield('title', config('marketplace.name').' — '.config('marketplace.tagline'))</title>
     <meta name="description" content="Discover products from Nigeria and across the world with Veyora Market.">
     <meta name="theme-color" content="#073b2b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('images/veyora-pwa-icon.svg') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/veyora-pwa-icon.svg') }}">
     @vite(['resources/css/app.css','resources/js/app.js'])
+    @if(config('services.onesignal.app_id'))
+        <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
+        <script>
+            window.OneSignalDeferred = window.OneSignalDeferred || [];
+            window.OneSignalDeferred.push(async function (OneSignal) {
+                await OneSignal.init({ appId: @json(config('services.onesignal.app_id')) });
+                @if(session()->has('supabase.user.id'))
+                    await OneSignal.login(@json((string) session('supabase.user.id')));
+                @endif
+            });
+        </script>
+    @endif
 </head>
 <body class="veyora-body min-h-screen antialiased">
 @php($role = session('supabase.profile.role'))
