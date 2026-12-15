@@ -14,12 +14,9 @@
     <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}">
     @vite(['resources/css/app.css','resources/js/app.js'])
     <style>
-.veyora-notification-tools{position:fixed;right:14px;bottom:88px;z-index:70;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;max-width:min(92vw,390px);padding:8px;border:1px solid #dce3d8;border-radius:12px;background:rgba(250,249,244,.97);box-shadow:0 8px 24px #173e2c18}
-.veyora-notification-tools button{min-height:38px;padding:9px 13px;border:1px solid #d8dfd5;border-radius:999px;background:#073b2b;color:#fff;font-size:11px;font-weight:800;cursor:pointer}
-.veyora-notification-tools button:disabled{opacity:.75}
 .mobile-logout-form{display:inline-flex!important;align-items:center;margin:0}
 .mobile-logout-form .mobile-signin{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:8px 11px;border:1px solid #cbd8ca;border-radius:999px;background:#e8eee6;color:#073b2b;font-size:10px;font-weight:900;white-space:nowrap}
-@media(max-width:767px){.veyora-notification-tools{left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));justify-content:center;max-width:none}.veyora-notification-tools button{flex:1 1 auto}.mobile-header-actions{gap:10px;min-width:0}}
+@media(max-width:767px){.mobile-header-actions{gap:10px;min-width:0}}
 </style>
     @if(config('onesignal.app_id'))
         <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer onerror="window.veyoraOneSignalLoadFailed=true"></script>
@@ -33,10 +30,15 @@
                         serviceWorkerPath: '/OneSignalSDKWorker.js',
                         serviceWorkerParam: { scope: '/' }
                     });
-                    @if(session()->has('supabase.user.id'))
-                        await OneSignal.login(@json((string) session('supabase.user.id')));
-                    @endif
+                    window.veyoraOneSignal = OneSignal;
                     window.veyoraOneSignalInitialized = true;
+                    @if(session()->has('supabase.user.id'))
+                        try {
+                            await OneSignal.login(@json((string) session('supabase.user.id')));
+                        } catch (identityError) {
+                            console.warn('Veyora notification identity sync will retry on a later visit:', identityError);
+                        }
+                    @endif
                 } catch (error) {
                     window.veyoraOneSignalInitialized = false;
                     console.error('Veyora notification service could not initialize:', error);
@@ -82,12 +84,13 @@
 document.addEventListener('DOMContentLoaded', function () {
     const buttons = document.querySelectorAll('[data-veyora-notifications]');
     const status = document.getElementById('veyora-notification-status');
+    let statusTimer = null;
     const showStatus = (message) => {
         if (!status) return;
         status.textContent = message;
         status.hidden = false;
-        window.clearTimeout(window.veyoraStatusTimer);
-        window.veyoraStatusTimer = window.setTimeout(() => { status.hidden = true; }, 4500);
+        window.clearTimeout(statusTimer);
+        statusTimer = window.setTimeout(() => { status.hidden = true; }, 4500);
     };
     buttons.forEach((button) => {
         if ('Notification' in window && Notification.permission === 'granted') {
@@ -96,55 +99,45 @@ document.addEventListener('DOMContentLoaded', function () {
         }
         button.addEventListener('click', () => {
             if (button.disabled) return;
-            if (!('Notification' in window)) {
-                showStatus('This browser does not support web notifications.');
-                return;
-            }
-            if (Notification.permission === 'denied') {
-                showStatus('Notifications are blocked. Allow them in your browser site settings, then try again.');
-                return;
-            }
-            if (Notification.permission === 'granted') {
-                showStatus('Notifications are already allowed for Veyora on this browser.');
-                return;
-            }
-            if (window.veyoraOneSignalLoadFailed) {
-                showStatus('The notification service could not load. Check your connection and refresh the page.');
-                return;
-            }
-            if (!window.OneSignalDeferred) {
-                showStatus('Notifications are not ready yet. Refresh the page and try again.');
+            if (!('Notification' in window)) return showStatus('This browser does not support web notifications.');
+            if (Notification.permission === 'denied') return showStatus('Notifications are blocked. Allow them in your browser site settings, then try again.');
+            if (Notification.permission === 'granted') return showStatus('Notifications are already allowed for Veyora on this browser.');
+            if (window.veyoraOneSignalLoadFailed) return showStatus('The notification service could not load. Check your connection and refresh the page.');
+            if (!window.OneSignalDeferred) return showStatus('Notifications are not ready yet. Refresh the page and try again.');
+
+            const sdk = window.veyoraOneSignal;
+            if (!window.veyoraOneSignalInitialized || !sdk) {
+                showStatus('Veyora notifications are still loading. Please wait a moment and tap the bell again.');
                 return;
             }
             button.disabled = true;
-            button.title = 'Waiting for browser permission';
-            showStatus('Please respond to the browser notification permission prompt.');
+            button.title = 'Requesting notification permission';
             let finished = false;
             const finish = (message, enabled) => {
                 if (finished) return;
                 finished = true;
-                window.clearTimeout(timeout);
                 button.disabled = false;
                 button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
                 button.title = enabled ? 'Notifications are enabled' : 'Enable notifications';
                 showStatus(message);
             };
-            const timeout = window.setTimeout(() => finish('The notification service did not respond. Refresh the page or try again later.', false), 9000);
-            window.OneSignalDeferred.push(async (OneSignal) => {
-                try {
-                    if (!window.veyoraOneSignalInitialized) {
-                        finish('Veyora notifications could not initialize. Please refresh and try again.', false);
-                        return;
-                    }
-                    await OneSignal.Notifications.requestPermission();
+            // Invoke the browser permission request directly from this click handler
+            // so the browser's user-activation requirement is preserved.
+            try {
+                const permissionRequest = sdk.Notifications.requestPermission();
+                Promise.resolve(permissionRequest).then(() => {
                     if (Notification.permission === 'granted') finish('Notifications are now enabled for Veyora.', true);
-                    else if (Notification.permission === 'denied') finish('Notifications were blocked. You can enable them in browser site settings.', false);
+                    else if (Notification.permission === 'denied') finish('Notifications were blocked. Enable them in browser site settings.', false);
                     else finish('No permission was granted. You can try again whenever you are ready.', false);
-                } catch (error) {
+                }).catch((error) => {
                     console.error('Veyora notification permission failed:', error);
                     finish('We could not enable notifications. Please try again.', false);
-                }
-            });
+                });
+                window.setTimeout(() => finish('The browser did not respond. Check site notification settings and try again.', false), 9000);
+            } catch (error) {
+                console.error('Veyora notification permission failed:', error);
+                finish('We could not enable notifications. Please try again.', false);
+            }
         });
     });
 });
