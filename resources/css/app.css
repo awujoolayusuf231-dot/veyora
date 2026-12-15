@@ -61,3 +61,14 @@
   .veyora-notification-tools{right:12px;bottom:calc(74px + env(safe-area-inset-bottom));max-width:calc(100vw - 24px)}
   .veyora-notification-tools button{font-size:10px;padding:9px 11px}
 }
+
+
+/* Authenticated logout controls */
+.header-logout-form{display:inline-flex;align-items:center;margin:0}
+.header-logout-form button{border:0;background:transparent;cursor:pointer;font:inherit}
+.mobile-logout-form{display:inline-flex;align-items:center;margin:0}
+.mobile-logout-form button{border:0;background:transparent;cursor:pointer;font:inherit}
+@media(max-width:767px){
+  .mobile-header-actions{gap:10px;min-width:0}
+  .mobile-logout-form .mobile-signin{white-space:nowrap;padding:8px 9px}
+}
