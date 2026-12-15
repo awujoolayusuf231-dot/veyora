@@ -9,6 +9,7 @@ use App\Services\SupabaseData;
 use App\Services\ShippingQuote;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\View\View;
 use Illuminate\Http\RedirectResponse;
 use RuntimeException;
@@ -256,8 +257,9 @@ class StoreController extends Controller
                 'options'=>$options,
                 'expires_at'=>now()->addMinutes(15)->timestamp,
                 'quoted_at'=>now()->toIso8601String(),
+                'checkout_token'=>(string) Str::uuid(),
             ];
-            session(['checkout.shipping_quote'=>$quote,'checkout.shipping_details'=>$details]);
+            session(['checkout.shipping_quote'=>$quote,'checkout.shipping_details'=>$details,'checkout.checkout_token'=>$quote['checkout_token']]);
             return redirect()->route('checkout')->with('status','Shipping options calculated. Choose your preferred delivery method below.');
         } catch (RuntimeException $e) {
             session()->forget('checkout.shipping_quote');
@@ -278,7 +280,7 @@ class StoreController extends Controller
         $cart = session('cart', []);
         $quote = session('checkout.shipping_quote');
         $data = session('checkout.shipping_details', []);
-        if (!$cart) return redirect()->route('cart.index');
+        if (!$cart) return redirect()->route('cart.index')->withErrors(['cart'=>'Your cart is empty.']);
         if (!$quote || (int)($quote['expires_at'] ?? 0) < now()->timestamp) {
             session()->forget('checkout.shipping_quote');
             return redirect()->route('checkout')->withErrors(['shipping'=>'Your shipping quote has expired. Please calculate shipping again.']);
@@ -287,68 +289,86 @@ class StoreController extends Controller
         if (!$shippingOption || !$data) return redirect()->route('checkout')->withErrors(['shipping'=>'Choose a valid shipping option and calculate shipping again.']);
 
         foreach ($cart as $item) {
-            if (strtoupper((string) ($item['currency'] ?? 'NGN')) !== 'NGN') {
-                return redirect()->route('cart.index')->withErrors(['cart' => 'Your cart contains an item that is not priced for Naira checkout yet.']);
-            }
-            if (($item['source_provider'] ?? 'manual') === 'cj' && empty($item['supplier_variant_id'])) {
-                return redirect()->route('cart.index')->withErrors(['cart'=>'A CJ product is missing its selected variant. Please remove it and add it again.']);
-            }
+            if (strtoupper((string) ($item['currency'] ?? 'NGN')) !== 'NGN') return redirect()->route('cart.index')->withErrors(['cart'=>'Your cart contains an item that is not priced for Naira checkout yet.']);
+            if (($item['source_provider'] ?? 'manual') === 'cj' && empty($item['supplier_variant_id'])) return redirect()->route('cart.index')->withErrors(['cart'=>'A CJ product is missing its selected variant. Please remove it and add it again.']);
         }
 
-        $subtotal = array_sum(array_map(fn($item)=>$item['price']*$item['quantity'], $cart));
-        $shippingFee = (float)$shippingOption['shipping_fee_ngn'];
-        $shippingPaidOnline = (float) ($shippingOption['pay_now_shipping_fee_ngn'] ?? $shippingFee);
-        $deliveryFeeOnArrival = (float) ($shippingOption['delivery_fee_on_arrival_ngn'] ?? 0);
-        // Receiver-paid delivery must never be included in the Paystack amount.
-        $total = round($subtotal + $shippingPaidOnline, 2);
+        $token = (string) ($quote['checkout_token'] ?? session('checkout.checkout_token', ''));
+        if (!Str::isUuid($token)) {
+            $token = (string) Str::uuid();
+            $quote['checkout_token'] = $token;
+            session(['checkout.shipping_quote'=>$quote,'checkout.checkout_token'=>$token]);
+        }
+
         try {
-            $reference = 'VEY-'.strtoupper(Str::random(18));
-            $created = $db->insert('orders', [
-                'customer_id'=>$session['user']['id'],
-                'order_number'=>'ORD-'.strtoupper(Str::random(10)),
-                'status'=>'pending','currency'=>'NGN','subtotal'=>$subtotal,
-                'shipping_fee'=>$shippingPaidOnline,
-                'delivery_fee_on_arrival'=>$deliveryFeeOnArrival,
-                'total'=>$total,
-                'shipping_name'=>$data['shipping_name'],'shipping_phone'=>$data['shipping_phone'],
-                'shipping_address'=>$data['shipping_address'],'shipping_city'=>$data['shipping_city'],
-                'shipping_state'=>$data['shipping_state'],
-                'shipping_country'=>$data['shipping_country'],
-                'shipping_country_code'=>strtoupper($data['shipping_country_code']),
-                'shipping_postal_code'=>$data['shipping_postal_code'] ?? null,
-                'shipping_method'=>$shippingOption['name'],
-                'shipping_estimate'=>trim(
-                    (string) ($shippingOption['estimate'] ?? '')
-                    . ($deliveryFeeOnArrival > 0 ? ' | Delivery fee due on arrival: NGN '.number_format($deliveryFeeOnArrival, 2) : '')
-                    . (!empty($shippingOption['payment_timing']) ? ' | '.$shippingOption['payment_timing'] : '')
-                ),
-                'shipping_quote_expires_at'=>now()->addMinutes(15)->toIso8601String(),
-                'payment_provider'=>'paystack','payment_reference'=>$reference,'payment_status'=>'pending',
-            ], $session['access_token']);
-            $order = $created[0] ?? null;
-            if (!$order) throw new RuntimeException('Order could not be created.');
-            $items = array_map(fn($item)=>[
-                'order_id'=>$order['id'],'product_id'=>$item['product_id'] ?? $item['id'],
-                'product_name'=>$item['name'],'quantity'=>$item['quantity'],
-                'unit_price'=>$item['price'],'line_total'=>$item['price']*$item['quantity'],
-                'supplier_id'=>$item['supplier_id'] ?? null,
-                'supplier_variant_id'=>$item['supplier_variant_id'] ?? null,
-                'supplier_sku'=>$item['supplier_sku'] ?? null,
-                'selected_variant_name'=>$item['selected_variant_name'] ?? null,
-                'source_provider'=>$item['source_provider'] ?? 'manual',
-                'source_product_id'=>$item['source_product_id'] ?? null,
-                'source_origin_country_code'=>$item['source_origin_country_code'] ?? null,
-            ], array_values($cart));
-            $db->insert('order_items', $items, $session['access_token']);
-            $email = (string)($session['user']['email'] ?? '');
-            if ($email === '') throw new RuntimeException('Your account does not have an email address for payment.');
-            $payment = app(Paystack::class)->initialize($email, (int)round($total * 100), $reference, [
-                'order_id'=>$order['id'],'order_number'=>$order['order_number'],'customer_id'=>$session['user']['id'],
-            ]);
-            session()->forget(['cart','checkout.shipping_quote','checkout.shipping_details']);
-            return redirect()->away($payment['authorization_url']);
-        } catch (RuntimeException $e) {
-            return back()->withErrors(['checkout'=>$e->getMessage()]);
+            return Cache::lock('veyora:checkout:'.$token, 45)->block(12, function () use ($db, $session, $cart, $data, $shippingOption, $token) {
+                $found = $db->adminSelect('orders', [
+                    'select'=>'id,order_number,total,payment_status,payment_reference,payment_authorization_url,customer_id',
+                    'checkout_token'=>'eq.'.$token,'limit'=>1,
+                ]);
+                $order = $found[0] ?? null;
+                if ($order && (string)($order['customer_id'] ?? '') !== (string)$session['user']['id']) abort(403);
+
+                if ($order && ($order['payment_status'] ?? '') === 'paid') {
+                    session()->forget(['cart','checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
+                    return redirect()->route('orders.show', $order['id'])->with('status', 'Payment confirmed. Your order is already recorded.');
+                }
+                if ($order && !empty($order['payment_authorization_url'])) return redirect()->away($order['payment_authorization_url']);
+
+                if (!$order) {
+                    $subtotal = array_sum(array_map(fn($item)=>(float)$item['price']*(int)$item['quantity'], $cart));
+                    $shippingPaidOnline = (float)($shippingOption['pay_now_shipping_fee_ngn'] ?? $shippingOption['shipping_fee_ngn']);
+                    $deliveryFeeOnArrival = (float)($shippingOption['delivery_fee_on_arrival_ngn'] ?? 0);
+                    $total = round($subtotal + $shippingPaidOnline, 2);
+                    $created = $db->insert('orders', [
+                        'customer_id'=>$session['user']['id'],'checkout_token'=>$token,
+                        'order_number'=>'ORD-'.strtoupper(Str::random(10)),
+                        'status'=>'pending','currency'=>'NGN','subtotal'=>$subtotal,
+                        'shipping_fee'=>$shippingPaidOnline,'delivery_fee_on_arrival'=>$deliveryFeeOnArrival,'total'=>$total,
+                        'shipping_name'=>$data['shipping_name'],'shipping_phone'=>$data['shipping_phone'],
+                        'shipping_address'=>$data['shipping_address'],'shipping_city'=>$data['shipping_city'],
+                        'shipping_state'=>$data['shipping_state'],'shipping_country'=>$data['shipping_country'],
+                        'shipping_country_code'=>strtoupper($data['shipping_country_code']),
+                        'shipping_postal_code'=>$data['shipping_postal_code'] ?? null,
+                        'shipping_method'=>$shippingOption['name'],
+                        'shipping_estimate'=>trim((string)($shippingOption['estimate'] ?? '')
+                            .($deliveryFeeOnArrival > 0 ? ' | Delivery fee due on arrival: NGN '.number_format($deliveryFeeOnArrival,2) : '')
+                            .(!empty($shippingOption['payment_timing']) ? ' | '.$shippingOption['payment_timing'] : '')),
+                        'shipping_quote_expires_at'=>now()->addMinutes(15)->toIso8601String(),
+                        'payment_provider'=>'paystack','payment_reference'=>'VEY-'.strtoupper(Str::random(18)),'payment_status'=>'pending',
+                    ], $session['access_token']);
+                    $order = $created[0] ?? null;
+                    if (!$order) throw new RuntimeException('Your order could not be created. Please retry checkout.');
+                }
+
+                $savedItems = $db->select('order_items', ['select'=>'id','order_id'=>'eq.'.$order['id'],'limit'=>1], $session['access_token']);
+                if (!$savedItems) {
+                    $items = array_map(fn($item)=>[
+                        'order_id'=>$order['id'],'product_id'=>$item['product_id'] ?? $item['id'],
+                        'product_name'=>$item['name'],'quantity'=>$item['quantity'],
+                        'unit_price'=>$item['price'],'line_total'=>$item['price']*$item['quantity'],
+                        'supplier_id'=>$item['supplier_id'] ?? null,'supplier_variant_id'=>$item['supplier_variant_id'] ?? null,
+                        'supplier_sku'=>$item['supplier_sku'] ?? null,'selected_variant_name'=>$item['selected_variant_name'] ?? null,
+                        'source_provider'=>$item['source_provider'] ?? 'manual','source_product_id'=>$item['source_product_id'] ?? null,
+                        'source_origin_country_code'=>$item['source_origin_country_code'] ?? null,
+                    ], array_values($cart));
+                    $db->insert('order_items', $items, $session['access_token']);
+                }
+
+                $email = (string)($session['user']['email'] ?? '');
+                if ($email === '') throw new RuntimeException('Your account does not have an email address for payment.');
+                $payment = app(Paystack::class)->initialize($email, (int)round(((float)$order['total'])*100), (string)$order['payment_reference'], [
+                    'order_id'=>$order['id'],'order_number'=>$order['order_number'],'customer_id'=>$session['user']['id'],
+                ]);
+                $db->adminUpdate('orders', ['id'=>'eq.'.$order['id']], ['payment_authorization_url'=>$payment['authorization_url']]);
+                session()->forget(['cart','checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
+                return redirect()->away($payment['authorization_url']);
+            });
+        } catch (\Illuminate\Cache\LockTimeoutException $e) {
+            return redirect()->route('checkout')->withErrors(['checkout'=>'Your payment is already being prepared. Please wait and check your orders before trying again.']);
+        } catch (\Throwable $e) {
+            report($e);
+            return redirect()->route('checkout')->withErrors(['checkout'=>'We could not start your payment. Your checkout has been protected against duplicate orders. Please retry in a moment.']);
         }
     }
 
