@@ -33,6 +33,7 @@
                     @if(session()->has('supabase.user.id'))
                         await OneSignal.login(@json((string) session('supabase.user.id')));
                     @endif
+                    window.veyoraOneSignal = OneSignal;
                     window.veyoraOneSignalInitialized = true;
                 } catch (error) {
                     window.veyoraOneSignalInitialized = false;
@@ -100,33 +101,39 @@ document.addEventListener('DOMContentLoaded', function () {
             if (window.veyoraOneSignalLoadFailed) return showStatus('The notification service could not load. Check your connection and refresh the page.');
             if (!window.OneSignalDeferred) return showStatus('Notifications are not ready yet. Refresh the page and try again.');
 
+            const sdk = window.veyoraOneSignal;
+            if (!window.veyoraOneSignalInitialized || !sdk) {
+                showStatus('Veyora notifications are still loading. Please wait a moment and tap the bell again.');
+                return;
+            }
             button.disabled = true;
-            button.title = 'Waiting for browser permission';
-            showStatus('Please respond to the browser notification permission prompt.');
+            button.title = 'Requesting notification permission';
             let finished = false;
-            let timeout = null;
             const finish = (message, enabled) => {
                 if (finished) return;
                 finished = true;
-                window.clearTimeout(timeout);
                 button.disabled = false;
                 button.setAttribute('aria-pressed', enabled ? 'true' : 'false');
                 button.title = enabled ? 'Notifications are enabled' : 'Enable notifications';
                 showStatus(message);
             };
-            timeout = window.setTimeout(() => finish('The notification service did not respond. Refresh the page or try again later.', false), 9000);
-            window.OneSignalDeferred.push(async (OneSignal) => {
-                try {
-                    if (!window.veyoraOneSignalInitialized) return finish('Veyora notifications could not initialize. Please refresh and try again.', false);
-                    await OneSignal.Notifications.requestPermission();
+            // Invoke the browser permission request directly from this click handler
+            // so the browser's user-activation requirement is preserved.
+            try {
+                const permissionRequest = sdk.Notifications.requestPermission();
+                Promise.resolve(permissionRequest).then(() => {
                     if (Notification.permission === 'granted') finish('Notifications are now enabled for Veyora.', true);
                     else if (Notification.permission === 'denied') finish('Notifications were blocked. Enable them in browser site settings.', false);
                     else finish('No permission was granted. You can try again whenever you are ready.', false);
-                } catch (error) {
+                }).catch((error) => {
                     console.error('Veyora notification permission failed:', error);
                     finish('We could not enable notifications. Please try again.', false);
-                }
-            });
+                });
+                window.setTimeout(() => finish('The browser did not respond. Check site notification settings and try again.', false), 9000);
+            } catch (error) {
+                console.error('Veyora notification permission failed:', error);
+                finish('We could not enable notifications. Please try again.', false);
+            }
         });
     });
 });
