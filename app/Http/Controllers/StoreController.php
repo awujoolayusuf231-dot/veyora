@@ -192,9 +192,14 @@ class StoreController extends Controller
             $options = [];
             if (!$cjGroups) {
                 $options[] = [
-                    'key'=>'veyora-standard', 'name'=>$manualShipping['method'] ?? 'Veyora Standard Delivery',
+                    'key'=>'veyora-standard',
+                    'name'=>$manualShipping['method'] ?? 'Veyora delivery — pay on arrival',
                     'shipping_fee_ngn'=>round($manualShippingNgn, 2),
-                    'estimate'=>$manualShipping['estimate'] ?? 'Delivery estimate confirmed by the seller', 'source'=>'manual',
+                    'pay_now_shipping_fee_ngn'=>0,
+                    'delivery_fee_on_arrival_ngn'=>round($manualShippingNgn, 2),
+                    'payment_timing'=>'Pay delivery fee directly to the logistics provider when the package arrives.',
+                    'estimate'=>$manualShipping['estimate'] ?? 'Delivery fee is paid on arrival',
+                    'source'=>'manual',
                 ];
             } else {
                 $rate = $fx->usdToNgn();
@@ -232,6 +237,11 @@ class StoreController extends Controller
                         'key'=>'cj-'.substr(hash('sha256',$name),0,12),
                         'name'=>$name,
                         'shipping_fee_ngn'=>round(((float)$quote['usd'] * $rate) + $manualShippingNgn, 2),
+                        'pay_now_shipping_fee_ngn'=>round((float)$quote['usd'] * $rate, 2),
+                        'delivery_fee_on_arrival_ngn'=>round($manualShippingNgn, 2),
+                        'payment_timing'=>$manualShippingNgn > 0
+                            ? 'CJ freight is prepaid with your order; manual-product delivery is paid to the courier on arrival.'
+                            : 'CJ freight is prepaid with your order.',
                         'source_amount_usd'=>round((float)$quote['usd'], 2),
                         'exchange_rate'=>$rate,
                         'estimate'=>$quote['estimate'],
@@ -287,14 +297,19 @@ class StoreController extends Controller
 
         $subtotal = array_sum(array_map(fn($item)=>$item['price']*$item['quantity'], $cart));
         $shippingFee = (float)$shippingOption['shipping_fee_ngn'];
-        $total = round($subtotal + $shippingFee, 2);
+        $shippingPaidOnline = (float) ($shippingOption['pay_now_shipping_fee_ngn'] ?? $shippingFee);
+        $deliveryFeeOnArrival = (float) ($shippingOption['delivery_fee_on_arrival_ngn'] ?? 0);
+        // Receiver-paid delivery must never be included in the Paystack amount.
+        $total = round($subtotal + $shippingPaidOnline, 2);
         try {
             $reference = 'VEY-'.strtoupper(Str::random(18));
             $created = $db->insert('orders', [
                 'customer_id'=>$session['user']['id'],
                 'order_number'=>'ORD-'.strtoupper(Str::random(10)),
                 'status'=>'pending','currency'=>'NGN','subtotal'=>$subtotal,
-                'shipping_fee'=>$shippingFee,'total'=>$total,
+                'shipping_fee'=>$shippingPaidOnline,
+                'delivery_fee_on_arrival'=>$deliveryFeeOnArrival,
+                'total'=>$total,
                 'shipping_name'=>$data['shipping_name'],'shipping_phone'=>$data['shipping_phone'],
                 'shipping_address'=>$data['shipping_address'],'shipping_city'=>$data['shipping_city'],
                 'shipping_state'=>$data['shipping_state'],
@@ -302,7 +317,11 @@ class StoreController extends Controller
                 'shipping_country_code'=>strtoupper($data['shipping_country_code']),
                 'shipping_postal_code'=>$data['shipping_postal_code'] ?? null,
                 'shipping_method'=>$shippingOption['name'],
-                'shipping_estimate'=>$shippingOption['estimate'] ?? null,
+                'shipping_estimate'=>trim(
+                    (string) ($shippingOption['estimate'] ?? '')
+                    . ($deliveryFeeOnArrival > 0 ? ' | Delivery fee due on arrival: NGN '.number_format($deliveryFeeOnArrival, 2) : '')
+                    . (!empty($shippingOption['payment_timing']) ? ' | '.$shippingOption['payment_timing'] : '')
+                ),
                 'shipping_quote_expires_at'=>now()->addMinutes(15)->toIso8601String(),
                 'payment_provider'=>'paystack','payment_reference'=>$reference,'payment_status'=>'pending',
             ], $session['access_token']);
