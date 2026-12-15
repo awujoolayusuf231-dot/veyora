@@ -30,12 +30,12 @@ class ShippingQuote
             return ['fee'=>5000.00, 'method'=>'Veyora Regional Delivery — Oyo State', 'estimate'=>'Usually 2–4 business days', 'distance_km'=>null];
         }
 
-        $key = (string) config('services.google_maps.routes_key');
+        $key = (string) config('veyora_shipping.google_maps_key');
         if ($key === '') {
             throw new RuntimeException('Road-distance delivery pricing is not configured for this destination yet. Please contact Veyora support for a delivery quote.');
         }
 
-        $origin = (string) config('services.veyora_shipping.origin', 'Ibadan, Oyo State, Nigeria');
+        $origin = (string) config('veyora_shipping.origin', 'Ibadan, Oyo State, Nigeria');
         $destinationText = implode(', ', array_filter([
             $destination['shipping_address'] ?? '',
             $destination['shipping_city'] ?? '',
@@ -56,8 +56,8 @@ class ShippingQuote
         $meters = (int) $response->json('rows.0.elements.0.distance.value', 0);
         if ($meters < 1) throw new RuntimeException('A valid road distance was not returned for this address.');
         $km = $meters / 1000;
-        $base = (float) config('services.veyora_shipping.base_fee_ngn', 1500);
-        $perKm = (float) config('services.veyora_shipping.per_km_ngn', 100);
+        $base = (float) config('veyora_shipping.base_fee_ngn', 1500);
+        $perKm = (float) config('veyora_shipping.per_km_ngn', 100);
         $fee = ceil(($base + ($km * $perKm)) / 100) * 100;
 
         return [
