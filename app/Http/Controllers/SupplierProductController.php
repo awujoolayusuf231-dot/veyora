@@ -17,7 +17,8 @@ class SupplierProductController extends Controller
     private function gallery(Request $request, array $data): array
     {
         $lines = preg_split('/\\r\\n|\\r|\\n/', (string) ($data['image_urls'] ?? ''));
-        $urls = array_values(array_filter(array_map('trim', $lines), fn($url) => filter_var($url, FILTER_VALIDATE_URL)));\n        foreach ($request->file('images', []) as $file) { $path = $file->store('products', 'public'); $urls[] = Storage::disk('public')->url($path); }
+        $urls = array_values(array_filter(array_map('trim', $lines), fn($url) => filter_var($url, FILTER_VALIDATE_URL)));
+        foreach ($request->file('images', []) as $file) { $path = $file->store('products', 'public'); $urls[] = Storage::disk('public')->url($path); }
         return array_values(array_unique($urls));
     }
 
