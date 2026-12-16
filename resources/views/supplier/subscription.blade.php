@@ -10,8 +10,12 @@
 @endif
 @if($current)
 <div class="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
-<div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-wider text-emerald-800">CURRENT MEMBERSHIP</p><h2 class="mt-1 text-xl font-black">{{ collect($plans)->firstWhere('id',$current['plan_id'])['name'] ?? 'Seller plan' }}</h2><p class="mt-1 text-sm text-emerald-900">₦{{ number_format((float)$current['amount_ngn'],2) }} / month · {{ ucfirst($current['status']) }}</p></div><div class="text-sm text-emerald-900">Paid access until <strong>{{ !empty($current['current_period_end']) ? \Illuminate\Support\Carbon::parse($current['current_period_end'])->format('d M Y') : 'payment confirmation' }}</strong><p class="mt-1">{{ !empty($current['auto_renew']) ? 'Automatic renewal enabled' : 'Automatic renewal not active' }}</p></div></div>
-@if(($current['status'] ?? '')==='active' && !empty($current['auto_renew']))
+<div class="flex flex-wrap items-center justify-between gap-3"><div><p class="text-xs font-bold uppercase tracking-wider text-emerald-800">CURRENT MEMBERSHIP</p><h2 class="mt-1 text-xl font-black">{{ collect($plans)->firstWhere('id',$current['plan_id'])['name'] ?? 'Seller plan' }}</h2><p class="mt-1 text-sm text-emerald-900">₦{{ number_format((float)$current['amount_ngn'],2) }} / month · {{ ucfirst($current['status']) }}</p></div><div class="text-sm text-emerald-900">Paid access until <strong>{{ !empty($current['current_period_end']) ? \Illuminate\Support\Carbon::parse($current['current_period_end'])->format('d M Y') : 'payment confirmation' }}</strong><p class="mt-1">{{ !empty($current['auto_renew']) ? 'Automatic renewal enabled' : 'Automatic renewal not active' }}</p>
+@if(!empty($current['auto_renew']) && !empty($current['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($current['current_period_end'])->isPast())
+<p class="mt-2 text-sm font-semibold text-amber-800">Your last paid period has ended. Your recurring Paystack authorization may still be active; stop renewal before choosing another plan.</p>
+@endif
+</div></div>
+@if(!empty($current['auto_renew']))
 <form method="POST" action="{{ route('supplier.subscription.cancel') }}" class="mt-4">@csrf<button class="rounded-full border border-emerald-800 px-4 py-2 text-sm font-bold text-emerald-900" onclick="return confirm('Stop automatic renewal? Your paid access remains until the current period ends.')">Stop automatic renewal</button></form>
 @endif
 </div>
