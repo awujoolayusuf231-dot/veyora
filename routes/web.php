@@ -9,7 +9,7 @@ use App\Http\Controllers\AdminSourcingController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\SupplierOrderController;
 use Illuminate\Support\Facades\Route;
-Route::get('/', [StoreController::class,'index'])->name('home');
+Route::post('/market', [MarketController::class, 'update'])->middleware('throttle:20,1')->name('market.update');\nRoute::get('/', [StoreController::class,'index'])->name('home');
 Route::get('/payments/paystack/callback', [PaystackController::class,'callback'])->name('payments.paystack.callback');
 Route::post('/payments/paystack/webhook', [PaystackController::class,'webhook'])->name('payments.paystack.webhook');
 Route::get('/products',[StoreController::class,'products'])->name('products.index');
