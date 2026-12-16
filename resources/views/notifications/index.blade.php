@@ -124,7 +124,9 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             if (!window.isSecureContext || !('Notification' in window)) throw new Error('Browser notifications require a supported browser and a secure HTTPS connection.');
             if (Notification.permission === 'denied') throw new Error('Notifications are blocked for this site. Allow them in your browser site settings, then refresh.');
-            const OneSignal = await waitForOneSignal();
+            // Keep the permission request directly inside the click activation.
+            const OneSignal = window.veyoraOneSignal;
+            if (!window.veyoraOneSignalInitialized || !OneSignal) throw new Error('Veyora notifications are still loading. Wait a moment and tap Enable browser alerts again.');
             if (Notification.permission !== 'granted') await OneSignal.Notifications.requestPermission();
             if (Notification.permission !== 'granted') throw new Error('Browser permission was not granted. You can try again when ready.');
             await OneSignal.User.PushSubscription.optIn();
