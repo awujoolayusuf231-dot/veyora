@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
-    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216"><link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=20261216">
+    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}?v=20261216">
     @vite(['resources/css/app.css','resources/js/app.js'])
     <style>
 .mobile-logout-form{display:inline-flex!important;align-items:center;margin:0}
@@ -70,18 +70,19 @@
 </header>
 <header class="mobile-header" role="banner">
     <div class="mobile-header-main">
-        <a href="{{ route('home') }}" class="mobile-brand" aria-label="Veyora Market home"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a>
-        <div class="mobile-header-actions">
+        <a href="{{ route('home') }}" class="mobile-brand" aria-label="Veyora Market home">
+            <img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market" width="1774" height="887">
+        </a>
+        <div class="mobile-header-actions" aria-label="Quick actions">
             @if(session()->has('supabase.user.id'))
-            <a href="{{ route('notifications.index') }}" class="mobile-action-icon veyora-bell-link" aria-label="Notifications" title="Notifications">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-                @if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b>@endif
-            </a>
+                <a href="{{ route('notifications.index') }}" class="mobile-action-icon mobile-notification-link veyora-bell-link" aria-label="Notifications" title="Notifications">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+                    @if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b>@endif
+                </a>
             @endif
             <a href="{{ route('cart.index') }}" class="mobile-action-icon mobile-cart" aria-label="Shopping cart"><span aria-hidden="true">♧</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>
             @if(session()->has('supabase.user.id'))
-                <a class="mobile-profile mobile-action-icon" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}" aria-label="My account">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a>
-                <form method="POST" action="{{ route('logout') }}" class="mobile-logout-form js-onesignal-logout">@csrf<button type="submit" class="mobile-logout-button">Log out</button></form>
+                <a class="mobile-action-icon mobile-profile" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}" aria-label="My account">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a>
             @else
                 <a href="{{ route('login') }}" class="mobile-login-button">Sign in</a>
             @endif
@@ -89,16 +90,17 @@
     </div>
     <div class="mobile-market-row">
         <form method="POST" action="{{ route('market.update') }}" class="mobile-market-form">@csrf
-            <label for="mobile-market-select">Shopping in</label>
+            <label for="mobile-market-select">Market</label>
             <select id="mobile-market-select" name="country" aria-label="Choose shopping market" onchange="this.form.submit()">
                 @foreach($veyoraMarketCountries as $code=>$market)<option value="{{ $code }}" @selected($veyoraMarketCountry['code']===$code)>{{ $market['name'] }} · {{ $market['currency'] }}</option>@endforeach
             </select>
         </form>
-        <span class="mobile-currency-note">Display prices only · Checkout in NGN</span>
+        <span class="mobile-currency-note">Checkout in NGN</span>
     </div>
-    <form action="{{ route('products.index') }}" method="GET" class="mobile-search"><span aria-hidden="true">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button aria-label="Search">↗</button></form>
+    <form action="{{ route('products.index') }}" method="GET" class="mobile-search">
+        <span aria-hidden="true">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button aria-label="Search">↗</button>
+    </form>
     <nav class="mobile-quick-links" aria-label="Explore Veyora">
-        @if(session()->has('supabase.user.id'))<a href="{{ route('notifications.index') }}">Inbox</a>@endif
         <a href="{{ route('products.index') }}">Explore all</a>
         <a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a>
         <a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a>
