@@ -66,6 +66,7 @@ class SupplierProfileVerificationTest extends TestCase
                 'supplier_type'=>'local',
                 'phone'=>'08012345678',
                 'business_address'=>'Ibadan, Oyo State',
+                'business_registration_number'=>'RC123456',
                 'identity_document'=>UploadedFile::fake()->createWithContent('identity.pdf', "%PDF-1.4\nSeller ID\n"),
             ]);
 
