@@ -218,7 +218,7 @@ class SellerSubscriptionController extends Controller
             return true;
         }
         if ($name === 'subscription.disable') {
-            $stillPaid = !empty($subscription['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($subscription['current_period_end'])->isFuture();
+            $stillPaid = !empty($subscription['current_period_end']) && \Illuminate\Support\Carbon::parse($subscription['current_period_end'])->isFuture();
             $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], [
                 'auto_renew'=>false,'cancel_at_period_end'=>false,
                 'status'=>$stillPaid ? 'active' : 'cancelled',
