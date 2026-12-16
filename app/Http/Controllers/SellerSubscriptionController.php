@@ -20,6 +20,14 @@ class SellerSubscriptionController extends Controller
         $id = $this->supplierId();
         $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'*','active'=>'eq.true','order'=>'sort_order.asc']);
         $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>10]);
+        foreach ($subscriptions as $subscription) {
+            if (in_array($subscription['status'] ?? '', ['active','past_due'], true)
+                && !empty($subscription['current_period_end'])
+                && now()->greaterThan(\\Illuminate\\Support\\Carbon::parse($subscription['current_period_end'])->addDays(5))) {
+                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','auto_renew'=>false,'updated_at'=>now()->toIso8601String()]);
+            }
+        }
+        $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>10]);
         $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>20]);
         $profile = $db->select('supplier_profiles', ['select'=>'verification_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
         $verificationStatus = $profile[0]['verification_status'] ?? 'pending';
@@ -35,6 +43,16 @@ class SellerSubscriptionController extends Controller
             $profiles = $db->select('supplier_profiles', ['select'=>'verification_status','id'=>'eq.'.$supplierId,'limit'=>1], $this->token());
             if (($profiles[0]['verification_status'] ?? '') !== 'verified') {
                 return back()->withErrors(['subscription'=>'Your seller identity must be verified before you can activate a paid plan.']);
+            }
+            $existingActive = $db->adminSelect('seller_subscriptions', [
+                'select'=>'id,current_period_end',
+                'supplier_id'=>'eq.'.$supplierId,
+                'status'=>'in.(active,past_due)',
+                'current_period_end'=>'gt.'.now()->toIso8601String(),
+                'limit'=>1,
+            ]);
+            if ($existingActive) {
+                return back()->withErrors(['subscription'=>'You already have a paid membership period. You can choose another plan after it expires; stop automatic renewal from your membership page if you do not want another charge.']);
             }
             $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'*','id'=>'eq.'.$data['plan_id'],'active'=>'eq.true','limit'=>1]);
             $plan = $plans[0] ?? null;
