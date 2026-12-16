@@ -53,12 +53,23 @@ class AppServiceProvider extends ServiceProvider
                     $currency = $marketService->currency($country['currency']);
                 }
 
-                $rates = [];
-                try {
-                    $rates = app(ExchangeRateProvider::class)->usdRates();
-                } catch (\RuntimeException $exception) {
-                    // The store remains usable; prices fall back to their source currency.
-                }
+                // Load rates only if this rendered view actually displays a product price.
+                // Keep the result on this request so product grids make at most one provider call.
+                $rates = null;
+                $loadRates = function () use (&$rates): array {
+                    if ($rates !== null) {
+                        return $rates;
+                    }
+
+                    try {
+                        $rates = app(ExchangeRateProvider::class)->usdRates();
+                    } catch (\RuntimeException $exception) {
+                        // The store remains usable; prices fall back to their source currency.
+                        $rates = [];
+                    }
+
+                    return $rates;
+                };
 
                 $targetCurrency = $currency['code'];
                 $targetSymbol = $currency['symbol'];
@@ -68,10 +79,9 @@ class AppServiceProvider extends ServiceProvider
                     'veyoraMarketCountries' => collect(config('market.countries'))
                         ->filter(fn ($market) => $market['enabled'] ?? false)
                         ->all(),
-                    'veyoraMarketRatesAvailable' => !empty($rates),
-                    'veyoraDisplayPrice' => function (float|int $amount, string $sourceCurrency) use ($rates, $targetCurrency, $targetSymbol, $marketService): array {
+                    'veyoraDisplayPrice' => function (float|int $amount, string $sourceCurrency) use ($loadRates, $targetCurrency, $targetSymbol, $marketService): array {
                         try {
-                            $value = $marketService->convertForDisplay($amount, $sourceCurrency, $targetCurrency, $rates);
+                            $value = $marketService->convertForDisplay($amount, $sourceCurrency, $targetCurrency, $loadRates());
                             return [
                                 'amount' => $value,
                                 'currency' => $targetCurrency,
