@@ -203,7 +203,7 @@ class StoreController extends Controller
                     'delivery_fee_confirmation_required'=>$manualDeliveryNeedsConfirmation,
                     'payment_timing'=>$manualDeliveryNeedsConfirmation
                         ? 'Veyora logistics will call the customer to confirm the delivery fee before dispatch. No estimated delivery fee is charged at checkout.'
-                        : 'Pay the ₦2,500 Ibadan delivery fee directly to the delivery partner on arrival.',
+                        : 'Pay the delivery fee of NGN '.number_format($manualShippingNgn, 2).' directly to the delivery partner on arrival.',
                     'estimate'=>$manualShipping['estimate'] ?? 'Delivery fee is paid on arrival',
                     'source'=>'manual',
                 ];
