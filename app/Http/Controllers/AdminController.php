@@ -33,6 +33,51 @@ class AdminController extends Controller
         return view('admin.dashboard', compact('stats'));
     }
 
+
+    public function subscriptionPlans(SupabaseData $db): View
+    {
+        $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'*','order'=>'sort_order.asc']);
+        $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'id,supplier_id,plan_id,status,amount_ngn,current_period_end,auto_renew,created_at','order'=>'created_at.desc','limit'=>300]);
+        return view('admin.subscription-plans', compact('plans','subscriptions'));
+    }
+
+    public function updateSubscriptionPlan(Request $request, string $id, SupabaseData $db): RedirectResponse
+    {
+        $data = $request->validate([
+            'name'=>'required|string|max:80',
+            'description'=>'nullable|string|max:500',
+            'amount_ngn'=>'required|numeric|min:100|max:1000000',
+            'product_limit'=>'required|integer|min:1|max:100000',
+            'featured_products'=>'required|integer|min:0|max:10000',
+            'analytics_enabled'=>'nullable|boolean',
+            'priority_support'=>'nullable|boolean',
+            'active'=>'nullable|boolean',
+            'sort_order'=>'required|integer|min:0|max:100',
+        ]);
+        try {
+            $rows = $db->adminSelect('seller_subscription_plans', ['select'=>'id,code,amount_ngn,paystack_plan_code','id'=>'eq.'.$id,'limit'=>1]);
+            $plan = $rows[0] ?? null;
+            abort_unless($plan,404);
+            $amountChanged = round((float)$plan['amount_ngn'],2) !== round((float)$data['amount_ngn'],2);
+            $update = [
+                'name'=>$data['name'],
+                'description'=>$data['description'] ?? null,
+                'amount_ngn'=>round((float)$data['amount_ngn'],2),
+                'product_limit'=>(int)$data['product_limit'],
+                'featured_products'=>(int)$data['featured_products'],
+                'analytics_enabled'=>$request->boolean('analytics_enabled'),
+                'priority_support'=>$request->boolean('priority_support'),
+                'active'=>$request->boolean('active'),
+                'sort_order'=>(int)$data['sort_order'],
+                'updated_at'=>now()->toIso8601String(),
+            ];
+            // Paystack plan amounts are immutable. A changed price creates a new provider plan at the next checkout.
+            if ($amountChanged) $update['paystack_plan_code'] = null;
+            $db->adminUpdate('seller_subscription_plans', ['id'=>'eq.'.$id], $update);
+            return back()->with('status','Subscription plan updated. Existing paid subscription periods are unchanged; the new price applies to new purchases and renewals after the Paystack plan is recreated.');
+        } catch (RuntimeException $e) { return back()->withErrors(['subscriptions'=>$e->getMessage()]); }
+    }
+
     public function products(SupabaseData $db): View
     {
         $products = $db->select('products', ['select'=>'id,name,slug,price,currency,stock_quantity,status,origin_country,image_url,created_at,supplier_id,source_provider,source_sku,source_price,source_currency,source_exchange_rate,source_cost_ngn,markup_amount_ngn,source_variant_count,source_variant_data,shipping_fee_ngn','order'=>'created_at.desc','limit'=>200], $this->token());
