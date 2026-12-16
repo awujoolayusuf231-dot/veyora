@@ -44,7 +44,7 @@ class SellerApplicationController extends Controller
         $id = (string) session('supabase.user.id');
         $token = (string) session('supabase.access_token');
         try {
-            $existing = $db->select('supplier_profiles', ['select'=>'id,verification_status,identity_document_path,business_document_path','id'=>'eq.'.$id,'limit'=>1], $token);
+            $existing = $db->select('supplier_profiles', ['select'=>'*','id'=>'eq.'.$id,'limit'=>1], $token);
             $current = $existing[0] ?? [];
             if (($current['verification_status'] ?? '') === 'verified') {
                 return redirect()->route('supplier.dashboard')->with('status', 'Your seller account is already verified.');
@@ -75,6 +75,19 @@ class SellerApplicationController extends Controller
                 'business_registration_number'=>$data['account_type'] === 'business' ? ($data['business_registration_number'] ?? null) : null,
                 'updated_at'=>now()->toIso8601String(),
             ] + $paths;
+
+            if ($existing && ($current['verification_status'] ?? '') === 'rejected') {
+                $changed = false;
+                foreach ($payload as $key => $value) {
+                    if ($key !== 'updated_at' && ($current[$key] ?? null) !== $value) {
+                        $changed = true;
+                        break;
+                    }
+                }
+                if (!$changed) {
+                    return back()->withInput()->withErrors(['application'=>'Please update at least one application detail or upload a replacement document before resubmitting.']);
+                }
+            }
 
             if ($existing) {
                 $db->update('supplier_profiles', ['id'=>'eq.'.$id], $payload, $token);
