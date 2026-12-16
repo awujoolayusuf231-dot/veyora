@@ -373,6 +373,62 @@ class StoreController extends Controller
         }
     }
 
+    public function restoreAbandonedCart(string $id, SupabaseData $db): RedirectResponse
+    {
+        $userId = (string) session('supabase.user.id', '');
+        $token = (string) session('supabase.access_token', '');
+        $orders = $db->select('orders', ['select'=>'id,customer_id,payment_status,status','id'=>'eq.'.$id,'customer_id'=>'eq.'.$userId,'limit'=>1], $token);
+        $order = $orders[0] ?? null;
+        abort_unless($order, 404);
+        if (($order['payment_status'] ?? '') === 'paid' || ($order['status'] ?? '') !== 'pending') {
+            return redirect()->route('orders.show',$id)->withErrors(['cart'=>'Only unpaid, pending checkouts can be restored to your cart.']);
+        }
+        $items = $db->select('order_items', ['select'=>'product_id,product_name,quantity,unit_price,supplier_variant_id,supplier_sku,selected_variant_name,source_provider,source_product_id,source_origin_country_code,supplier_id','order_id'=>'eq.'.$id], $token);
+        if (!$items) return redirect()->route('orders.show',$id)->withErrors(['cart'=>'The saved items for this checkout could not be found.']);
+        $cart = session('cart', []);
+        $restored = 0;
+        $skipped = [];
+        foreach ($items as $item) {
+            $productId = (string)($item['product_id'] ?? '');
+            $products = $productId !== '' ? $db->select('products', ['select'=>'id,supplier_id,name,slug,price,currency,image_url,stock_quantity,shipping_fee_ngn,source_provider,source_product_id,source_origin_country_code,source_variant_data','id'=>'eq.'.$productId,'status'=>'eq.active','limit'=>1]) : [];
+            $product = $products[0] ?? null;
+            if (!$product) { $skipped[] = $item['product_name'] ?? 'Unavailable item'; continue; }
+            $variantId = (string)($item['supplier_variant_id'] ?? '');
+            $variant = null;
+            $available = (int)($product['stock_quantity'] ?? 0);
+            if (($product['source_provider'] ?? '') === 'cj' && $variantId !== '') {
+                $variants = $product['source_variant_data'] ?? [];
+                if (is_string($variants)) $variants = json_decode($variants, true) ?: [];
+                foreach ($variants as $candidate) if ((string)($candidate['id'] ?? '') === $variantId) { $variant = $candidate; break; }
+                if (!$variant) { $skipped[] = $product['name']; continue; }
+                $available = (int)($variant['stock'] ?? 0);
+            }
+            $quantity = min((int)($item['quantity'] ?? 1), $available, 20);
+            if ($quantity < 1) { $skipped[] = $product['name']; continue; }
+            $key = $productId.($variantId !== '' ? ':'.$variantId : '');
+            $existing = (int)($cart[$key]['quantity'] ?? 0);
+            $cart[$key] = [
+                'id'=>$productId, 'product_id'=>$productId, 'supplier_id'=>$product['supplier_id'] ?? ($item['supplier_id'] ?? null),
+                'name'=>$product['name'], 'slug'=>$product['slug'], 'price'=>(float)($item['unit_price'] ?? $product['price']),
+                'currency'=>$product['currency'] ?? 'NGN', 'image_url'=>$product['image_url'] ?? null,
+                'quantity'=>min(20,$existing+$quantity), 'source_provider'=>$product['source_provider'] ?? 'manual',
+                'source_product_id'=>$product['source_product_id'] ?? ($item['source_product_id'] ?? null),
+                'source_origin_country_code'=>$product['source_origin_country_code'] ?? ($item['source_origin_country_code'] ?? null),
+                'supplier_variant_id'=>$variantId ?: null, 'supplier_sku'=>$item['supplier_sku'] ?? null,
+                'selected_variant_name'=>$item['selected_variant_name'] ?? ($variant['name'] ?? null),
+                'variant_stock'=>$variant['stock'] ?? null, 'available_stock'=>$available,
+                'shipping_fee_ngn'=>(float)($product['shipping_fee_ngn'] ?? 0),
+            ];
+            $restored++;
+        }
+        if ($restored === 0) return redirect()->route('orders.show',$id)->withErrors(['cart'=>'None of the saved items are currently available.']);
+        session(['cart'=>$cart]);
+        session()->forget(['checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
+        $message = $restored.' item(s) restored to your cart. Review current prices and stock before checkout.';
+        if ($skipped) $message .= ' Some unavailable items were skipped: '.implode(', ',$skipped).'.';
+        return redirect()->route('cart.index')->with('status',$message);
+    }
+
     public function order(string $id, SupabaseData $db): View
     {
         $token = session('supabase.access_token');
