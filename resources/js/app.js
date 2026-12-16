@@ -12,10 +12,17 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 document.addEventListener('DOMContentLoaded', () => {
     const pushButton = document.getElementById('veyora-push-enable');
     const emailButton = document.getElementById('veyora-email-enable');
+    const showDeliveryUnavailable = () => {
+        const status = document.getElementById('veyora-push-status');
+        if (status) status.textContent = 'External notification delivery is unavailable on this site.';
+    };
 
     if (pushButton) {
         pushButton.addEventListener('click', async () => {
-            if (!window.OneSignalDeferred) return;
+            if (!window.OneSignalDeferred) {
+                showDeliveryUnavailable();
+                return;
+            }
             window.OneSignalDeferred.push(async (OneSignal) => {
                 await OneSignal.Notifications.requestPermission();
                 if ('Notification' in window && Notification.permission === 'granted') {
@@ -38,7 +45,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const email = emailButton?.dataset.email;
             if (!window.OneSignalDeferred || !email) {
                 const status = document.getElementById('veyora-push-status');
-                if (status) status.textContent = 'Email subscription is not ready. Please refresh and try again.';
+                if (status) status.textContent = window.OneSignalDeferred
+                    ? 'Email subscription is not ready. Please refresh and try again.'
+                    : 'External notification delivery is unavailable on this site.';
                 return;
             }
             try {
@@ -57,7 +66,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (emailButton) {
         emailButton.addEventListener('click', async () => {
-            if (!window.OneSignalDeferred) return;
+            if (!window.OneSignalDeferred) {
+                showDeliveryUnavailable();
+                return;
+            }
             window.OneSignalDeferred.push(async (OneSignal) => {
                 const email = emailButton.dataset.email;
                 if (!email) return;
@@ -173,7 +185,7 @@ document.addEventListener('DOMContentLoaded', () => {
 document.addEventListener('DOMContentLoaded', () => {
     const filters = document.querySelectorAll('[data-notification-filter]');
     const items = document.querySelectorAll('[data-notification-item]');
-    if (!filters.length || !items.length) return;
+    if (!filters.length) return;
     filters.forEach((filter) => {
         filter.addEventListener('click', () => {
             const mode = filter.dataset.notificationFilter;
