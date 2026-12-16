@@ -157,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if ('Notification' in window && Notification.permission === 'granted') {
                 try { new Notification('Veyora notification test', { body: 'Your browser can display Veyora alerts.', icon: '/images/veyora-market-logo.png' }); } catch (error) { console.warn('Local notification preview unavailable:', error); }
             }
+            window.setTimeout(() => window.location.reload(), 1600);
         } catch (error) {
             console.error('Veyora test notification failed:', error);
             output.textContent = error.message || 'Could not send the test. Please refresh and try again.';
