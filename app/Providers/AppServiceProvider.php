@@ -81,7 +81,8 @@ class AppServiceProvider extends ServiceProvider
                         ->all(),
                     'veyoraDisplayPrice' => function (float|int $amount, string $sourceCurrency) use ($loadRates, $targetCurrency, $targetSymbol, $marketService): array {
                         try {
-                            $value = $marketService->convertForDisplay($amount, $sourceCurrency, $targetCurrency, $loadRates());
+                            $rates = strtoupper($sourceCurrency) === $targetCurrency ? [] : $loadRates();
+                            $value = $marketService->convertForDisplay($amount, $sourceCurrency, $targetCurrency, $rates);
                             return [
                                 'amount' => $value,
                                 'currency' => $targetCurrency,
