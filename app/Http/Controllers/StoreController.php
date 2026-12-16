@@ -265,7 +265,9 @@ class StoreController extends Controller
                 'options'=>$options,
                 'expires_at'=>now()->addMinutes(15)->timestamp,
                 'quoted_at'=>now()->toIso8601String(),
-                'checkout_token'=>(string) Str::uuid(),
+                'checkout_token'=>Str::isUuid((string) session('checkout.checkout_token'))
+                    ? (string) session('checkout.checkout_token')
+                    : (string) Str::uuid(),
             ];
             session(['checkout.shipping_quote'=>$quote,'checkout.shipping_details'=>$details,'checkout.checkout_token'=>$quote['checkout_token']]);
             return redirect()->route('checkout')->with('status','Shipping options calculated. Choose your preferred delivery method below.');
