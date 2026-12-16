@@ -1,1 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="12" fill="#f6f5ef"/><image href="/images/veyora-market-logo.png" x="3" y="12" width="58" height="40" preserveAspectRatio="xMidYMid meet"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Veyora Market">
+<rect width="512" height="512" rx="76" fill="#f6f5ef"/>
+<g transform="translate(36 142)">
+ <path d="M90 62h34l31 89 38-89h36l-61 147h-31z" fill="#073b2b"/>
+ <path d="M87 60c-24-13-48-17-71-15 28 8 48 22 63 43l49 73 19-30-37-57c-7-10-14-18-23-24z" fill="#d9a63e"/>
+ <path d="M109 30c5-28 27-47 53-47s48 19 53 47" fill="none" stroke="#073b2b" stroke-width="11" stroke-linecap="round"/>
+ <path d="M126 26h72v18h-72z" fill="#073b2b"/>
+ <path d="M7 92h43M15 111h39M29 130h39" stroke="#d9a63e" stroke-width="8" stroke-linecap="round"/>
+ <path d="M44 148h29" stroke="#073b2b" stroke-width="8" stroke-linecap="round"/>
+</g>
+<g fill="#073b2b" font-family="Arial,Helvetica,sans-serif" font-weight="800">
+ <text x="235" y="276" font-size="68" letter-spacing="-3">VEYORA</text>
+ <text x="274" y="316" font-size="23" letter-spacing="13">MARKET</text>
+</g>
+<path d="M274 330h180" stroke="#d9a63e" stroke-width="5" stroke-linecap="round"/>
+</svg>
