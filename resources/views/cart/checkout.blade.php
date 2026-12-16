@@ -50,7 +50,11 @@
                             @endif
                             <span class="mt-1 block text-xs text-slate-500">{{ $option['payment_timing'] ?? 'Delivery payment timing is confirmed by the logistics provider.' }}</span>
                         </span>
-                        <b class="whitespace-nowrap text-sm text-slate-800">₦{{ number_format((float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']),2) }}</b>
+                        @if(!empty($option['delivery_fee_confirmation_required']) && (float)($option['pay_now_shipping_fee_ngn'] ?? 0) <= 0)
+                            <b class="whitespace-nowrap text-right text-xs text-amber-700">Confirm with logistics</b>
+                        @else
+                            <b class="whitespace-nowrap text-sm text-slate-800">₦{{ number_format((float)($option['pay_now_shipping_fee_ngn'] ?? $option['shipping_fee_ngn']),2) }}</b>
+                        @endif
                     </label>
                     @endforeach
                 </div>
