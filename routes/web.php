@@ -41,6 +41,7 @@ Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('sup
  Route::get('/subscription',[SellerSubscriptionController::class,'index'])->name('subscription');
  Route::post('/subscription/checkout',[SellerSubscriptionController::class,'checkout'])->middleware('throttle:5,1')->name('subscription.checkout');
  Route::post('/subscription/cancel',[SellerSubscriptionController::class,'cancel'])->middleware('throttle:3,1')->name('subscription.cancel');
+ Route::get('/subscription/payments/{id}/receipt',[SellerSubscriptionController::class,'receipt'])->name('subscription.receipt');
  Route::get('/profile',[SupplierProfileController::class,'edit'])->name('profile');
  Route::post('/profile',[SupplierProfileController::class,'save'])->name('profile.save');
  Route::get('/products',[SupplierProductController::class,'index'])->name('products');
