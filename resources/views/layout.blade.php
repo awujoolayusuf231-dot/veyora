@@ -49,13 +49,14 @@
 </head>
 <body class="veyora-body min-h-screen antialiased">
 @php($role = session('supabase.profile.role'))
+@php($notificationUnread = (int) session('notification_unread_count', 0))
 <div class="announcement-bar"><div class="announcement-inner"><span><i class="announcement-dot"></i> A world of good finds, in one place</span><a href="https://wa.me/{{ config('marketplace.whatsapp') }}" target="_blank" rel="noopener">Need help? Chat with us <b>↗</b></a></div></div>
 <header class="desktop-header">
     <div class="desktop-header-main">
         <a href="{{ route('home') }}" class="brand-link" aria-label="Veyora Market home"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a>
         <form action="{{ route('products.index') }}" method="GET" class="desktop-search"><span class="search-icon">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button>Search <span>↗</span></button></form>
         <div class="desktop-actions">
-            <a href="{{ route('notifications.index') }}" class="veyora-bell-link" aria-label="Open notification inbox" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i></i></a>
+            <a href="{{ route('notifications.index') }}" class="veyora-bell-link" aria-label="Open notification inbox" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>@if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? "99+" : $notificationUnread }}</b>@endif</a>
             <a href="{{ route('cart.index') }}" class="header-icon-link" aria-label="Shopping cart"><span class="header-icon">♧</span><span>Cart</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>
             @if(session()->has('supabase.user.id'))
                 <a href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}" class="account-link"><span class="account-avatar">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</span><span><small>Welcome back</small><strong>{{ Str::limit(session('supabase.profile.full_name') ?: 'My account', 18) }}</strong></span></a>
