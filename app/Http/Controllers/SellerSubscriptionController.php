@@ -66,6 +66,15 @@ class SellerSubscriptionController extends Controller
             if ($existingActive) {
                 return back()->withErrors(['subscription'=>'You already have a paid membership period. You can choose another plan after it expires; stop automatic renewal from your membership page if you do not want another charge.']);
             }
+            $pending = $db->adminSelect('seller_subscriptions', [
+                'select'=>'id',
+                'supplier_id'=>'eq.'.$supplierId,
+                'status'=>'eq.pending',
+                'limit'=>1,
+            ]);
+            if ($pending) {
+                return back()->withErrors(['subscription'=>'You already have a subscription payment in progress. Complete that Paystack checkout or contact support before starting another plan.']);
+            }
             $staleRenewals = $db->adminSelect('seller_subscriptions', [
                 'select'=>'id,paystack_subscription_code,paystack_email_token',
                 'supplier_id'=>'eq.'.$supplierId,
@@ -82,6 +91,20 @@ class SellerSubscriptionController extends Controller
                 $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$stale['id']], [
                     'auto_renew'=>false,'cancel_at_period_end'=>false,'status'=>'expired',
                     'updated_at'=>now()->toIso8601String(),
+                ]);
+            }
+
+            // Expire only old local records whose paid period and grace window have ended.
+            $expiredLocal = $db->adminSelect('seller_subscriptions', [
+                'select'=>'id',
+                'supplier_id'=>'eq.'.$supplierId,
+                'status'=>'in.(active,past_due)',
+                'auto_renew'=>'eq.false',
+                'limit'=>20,
+            ]);
+            foreach ($expiredLocal as $oldSubscription) {
+                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$oldSubscription['id']], [
+                    'status'=>'expired','updated_at'=>now()->toIso8601String(),
                 ]);
             }
 
@@ -102,13 +125,6 @@ class SellerSubscriptionController extends Controller
                 );
                 $planCode = $remotePlan['plan_code'];
                 $db->adminUpdate('seller_subscription_plans', ['id'=>'eq.'.$plan['id']], ['paystack_plan_code'=>$planCode,'updated_at'=>now()->toIso8601String()]);
-            }
-
-            $existingPending = $db->adminSelect('seller_subscriptions', [
-                'select'=>'id','supplier_id'=>'eq.'.$supplierId,'status'=>'eq.pending','plan_id'=>'eq.'.$plan['id'],'limit'=>1,
-            ]);
-            if ($existingPending) {
-                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$existingPending[0]['id']], ['status'=>'expired','updated_at'=>now()->toIso8601String()]);
             }
 
             $subscriptionRows = $db->adminInsert('seller_subscriptions', [
