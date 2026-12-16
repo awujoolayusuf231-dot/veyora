@@ -190,6 +190,7 @@ class StoreController extends Controller
 
             $manualShipping = $hasManualItems ? $shipping->manualOrderFee($details, $manualShippingFallbackNgn) : null;
             $manualShippingNgn = (float) ($manualShipping['fee'] ?? 0);
+            $manualDeliveryNeedsConfirmation = (bool) ($manualShipping['delivery_fee_confirmation_required'] ?? false);
 
             $options = [];
             if (!$cjGroups) {
@@ -199,7 +200,10 @@ class StoreController extends Controller
                     'shipping_fee_ngn'=>round($manualShippingNgn, 2),
                     'pay_now_shipping_fee_ngn'=>0,
                     'delivery_fee_on_arrival_ngn'=>round($manualShippingNgn, 2),
-                    'payment_timing'=>'Pay delivery fee directly to the logistics provider when the package arrives.',
+                    'delivery_fee_confirmation_required'=>$manualDeliveryNeedsConfirmation,
+                    'payment_timing'=>$manualDeliveryNeedsConfirmation
+                        ? 'Veyora logistics will call the customer to confirm the delivery fee before dispatch. No estimated delivery fee is charged at checkout.'
+                        : 'Pay the ₦2,500 Ibadan delivery fee directly to the delivery partner on arrival.',
                     'estimate'=>$manualShipping['estimate'] ?? 'Delivery fee is paid on arrival',
                     'source'=>'manual',
                 ];
@@ -241,12 +245,15 @@ class StoreController extends Controller
                         'shipping_fee_ngn'=>round(((float)$quote['usd'] * $rate) + $manualShippingNgn, 2),
                         'pay_now_shipping_fee_ngn'=>round((float)$quote['usd'] * $rate, 2),
                         'delivery_fee_on_arrival_ngn'=>round($manualShippingNgn, 2),
+                        'delivery_fee_confirmation_required'=>$manualDeliveryNeedsConfirmation,
                         'payment_timing'=>$manualShippingNgn > 0
-                            ? 'CJ freight is prepaid with your order; manual-product delivery is paid to the courier on arrival.'
-                            : 'CJ freight is prepaid with your order.',
+                            ? 'CJ freight is prepaid with your order; the manual-product delivery fee is paid to the courier on arrival.'
+                            : ($manualDeliveryNeedsConfirmation
+                                ? 'CJ freight is prepaid with your order. Veyora logistics will call to confirm any manual-product delivery fee before dispatch.'
+                                : 'CJ freight is prepaid with your order.'),
                         'source_amount_usd'=>round((float)$quote['usd'], 2),
                         'exchange_rate'=>$rate,
-                        'estimate'=>$quote['estimate'],
+                        'estimate'=>$quote['estimate'].($manualDeliveryNeedsConfirmation ? ' Manual-product delivery fee will be confirmed by Veyora logistics before dispatch.' : ''),
                         'source'=>'cj',
                     ];
                 }
