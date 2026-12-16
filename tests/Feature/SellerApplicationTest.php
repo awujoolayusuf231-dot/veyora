@@ -61,6 +61,7 @@ class SellerApplicationTest extends TestCase
             ->post(route('seller.application.submit'), [
                 'account_type'=>'business','legal_name'=>'Test Owner','country'=>'Nigeria',
                 'supplier_type'=>'local','phone'=>'08000000000','business_address'=>'Lagos',
+                'business_registration_number'=>'BN12345',
                 'identity_document'=>UploadedFile::fake()->create('identity.pdf',100,'application/pdf'),
             ]);
 
