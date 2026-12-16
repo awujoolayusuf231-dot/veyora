@@ -124,3 +124,45 @@ document.querySelectorAll('form.js-onesignal-logout').forEach((form) => {
         });
     });
 });
+
+
+// Send an end-to-end notification test from the signed-in account.
+document.addEventListener('DOMContentLoaded', () => {
+    const button = document.getElementById('veyora-test-notification');
+    const output = document.getElementById('veyora-test-result');
+    if (!button || !output) return;
+    button.addEventListener('click', async () => {
+        button.disabled = true;
+        button.textContent = 'Sending…';
+        output.textContent = 'Sending a test alert to your Veyora inbox and enabled channels…';
+        try {
+            const response = await fetch(button.dataset.url, {
+                method: 'POST',
+                headers: {
+                    'Accept': 'application/json',
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) throw new Error(result.message || 'The test notification could not be sent.');
+            const channels = result.channels || {};
+            const delivered = ['push','email'].filter(channel => channels[channel] === true);
+            const failed = ['push','email'].filter(channel => channels[channel] === false);
+            let message = '✓ Test notification saved to your Veyora inbox.';
+            if (delivered.length) message += ' Provider accepted: ' + delivered.join(' and ') + '.';
+            if (failed.length) message += ' Delivery not accepted for: ' + failed.join(' and ') + '. Check permission and channel setup.';
+            if (channels.push === null && channels.email === null) message += ' Enable email or browser alerts to test external delivery.';
+            output.textContent = message;
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try { new Notification('Veyora notification test', { body: 'Your browser can display Veyora alerts.', icon: '/images/veyora-market-logo.png' }); } catch (error) { console.warn('Local notification preview unavailable:', error); }
+            }
+        } catch (error) {
+            console.error('Veyora test notification failed:', error);
+            output.textContent = error.message || 'Could not send the test. Please refresh and try again.';
+        } finally {
+            button.disabled = false;
+            button.textContent = 'Send test';
+        }
+    });
+});
