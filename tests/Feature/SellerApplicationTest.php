@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Http\\Middleware\\EnsureSupabaseAuthenticated;
-use App\\Services\\SupabaseData;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\Storage;
+use App\Http\Middleware\EnsureSupabaseAuthenticated;
+use App\Services\SupabaseData;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Mockery;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 class SellerApplicationTest extends TestCase
 {
