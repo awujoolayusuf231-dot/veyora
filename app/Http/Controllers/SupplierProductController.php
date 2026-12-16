@@ -16,7 +16,7 @@ class SupplierProductController extends Controller
     private function ownerId(): string { return (string) session('supabase.user.id'); }
 
 
-    private function subscriptionCapacity(SupabaseData $db): ?\\Illuminate\\Http\\RedirectResponse
+    private function subscriptionCapacity(SupabaseData $db): ?\Illuminate\Http\RedirectResponse
     {
         $subscriptions = $db->adminSelect('seller_subscriptions', [
             'select'=>'id,plan_id',
@@ -108,7 +108,7 @@ class SupplierProductController extends Controller
         return view('supplier.products', compact('products'));
     }
 
-    public function create(SupabaseData $db): View|\\Illuminate\\Http\\RedirectResponse
+    public function create(SupabaseData $db): View|\Illuminate\Http\RedirectResponse
     {
         if ($redirect = $this->subscriptionCapacity($db)) return $redirect;
         return view('supplier.product-create', ['categories'=>$db->select('categories',['select'=>'id,name','order'=>'name.asc'])]);
