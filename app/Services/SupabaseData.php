@@ -19,6 +19,17 @@ class SupabaseData
         if ($response->failed()) throw new RuntimeException($response->json('message') ?? 'Could not load '.$table.'.');
         return $response->json() ?? [];
     }
+    public function count(string $table, array $query = [], ?string $token = null): int
+    {
+        $response = $this->request($token)
+            ->withHeaders(['Prefer'=>'count=exact','Range'=>'0-0'])
+            ->get(rtrim(config('supabase.url'), '/').'/rest/v1/'.$table, $query);
+        if ($response->failed()) throw new RuntimeException($response->json('message') ?? 'Could not count '.$table.'.');
+        if (!preg_match('/\/(\d+)$/', (string) $response->header('Content-Range'), $matches)) {
+            throw new RuntimeException('The database did not return a valid row count for '.$table.'.');
+        }
+        return (int) $matches[1];
+    }
     public function insert(string $table, array $payload, string $token): array
     {
         $response = $this->request($token)->post(rtrim(config('supabase.url'), '/').'/rest/v1/'.$table, $payload);
