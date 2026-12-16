@@ -510,7 +510,10 @@ class AdminController extends Controller
 
     public function updateOrder(Request $request, string $id, SupabaseData $db): RedirectResponse
     {
-        $data = $request->validate(['status'=>'required|in:processing,shipped,delivered,cancelled']);
+        $data = $request->validate([
+            'status'=>'required|in:processing,shipped,delivered,cancelled',
+            'delivery_fee_on_arrival'=>['nullable','numeric','min:0','max:1000000000'],
+        ]);
         try {
             $orders = $db->select('orders', ['select'=>'id,payment_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
             $order = $orders[0] ?? null;
@@ -518,8 +521,19 @@ class AdminController extends Controller
             if (in_array($data['status'], ['processing','shipped','delivered'], true) && ($order['payment_status'] ?? '') !== 'paid') {
                 return back()->withErrors(['admin'=>'Only payment-confirmed orders can move into fulfilment.']);
             }
-            $db->update('orders', ['id'=>'eq.'.$id], ['status'=>$data['status'],'updated_at'=>now()->toIso8601String()], $this->token());
-            return back()->with('status', 'Order status updated.');
+
+            $update = ['status'=>$data['status'],'updated_at'=>now()->toIso8601String()];
+            if ($request->filled('delivery_fee_on_arrival')) {
+                if (($order['payment_status'] ?? '') !== 'paid') {
+                    return back()->withErrors(['admin'=>'Confirm the product payment before recording the agreed delivery fee.']);
+                }
+                $fee = round((float)$data['delivery_fee_on_arrival'], 2);
+                $update['delivery_fee_on_arrival'] = $fee;
+                $update['delivery_fee_collection_status'] = $fee > 0 ? 'pending' : 'not_due';
+            }
+
+            $db->update('orders', ['id'=>'eq.'.$id], $update, $this->token());
+            return back()->with('status', 'Order status and delivery details updated.');
         } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
     }
 }
