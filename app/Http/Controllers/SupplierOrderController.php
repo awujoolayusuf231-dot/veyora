@@ -83,7 +83,7 @@ class SupplierOrderController extends Controller
                         'out_for_delivery'=>'Out for delivery', 'delivered'=>'Package delivered',
                         'failed'=>'Delivery attempt failed', 'returned'=>'Package returned',
                     ];
-                    app(\\App\\Services\\NotificationService::class)->notify(
+                    app(\App\Services\NotificationService::class)->notify(
                         (string)$order['customer_id'],
                         'Order '.$order['order_number'].' update',
                         $labels[$data['status']] ?? 'Your shipment status has changed.',
