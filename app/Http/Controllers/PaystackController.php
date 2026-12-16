@@ -92,6 +92,6 @@ class PaystackController extends Controller
 
         $result = $db->adminRpc('confirm_paid_order_and_deduct_stock', ['p_order_id'=>$order['id']]);
         if (($result['success'] ?? false) !== true) throw new RuntimeException('Payment was verified, but inventory confirmation needs administrator review.');
-        app(\\App\\Services\\NotificationService::class)->notify((string)$order['customer_id'], 'Payment confirmed', 'Your payment for order '.$order['order_number'].' has been confirmed. We will keep you updated as it is prepared and shipped.', 'payment', route('orders.show', $order['id']));
+        app(\App\Services\NotificationService::class)->notify((string)$order['customer_id'], 'Payment confirmed', 'Your payment for order '.$order['order_number'].' has been confirmed. We will keep you updated as it is prepared and shipped.', 'payment', route('orders.show', $order['id']));
     }
 }
