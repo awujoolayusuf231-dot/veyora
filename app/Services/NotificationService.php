@@ -41,7 +41,7 @@ class NotificationService
                 'user_id'=>$userId, 'title'=>'Veyora notification test',
                 'message'=>'Your notification centre is connected. Important order and account updates will appear here.',
                 'type'=>'system', 'action_url'=>url('/notifications'), 'is_read'=>false,
-                'event_key'=>'notification-test:'.$userId.':'.\\Illuminate\\Support\\Str::uuid(),
+                'event_key'=>'notification-test:'.$userId.':'.\Illuminate\Support\Str::uuid(),
                 'created_at'=>now()->toIso8601String(),
             ]);
             $result['in_app'] = true;
