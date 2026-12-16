@@ -90,7 +90,7 @@ class SellerSubscriptionController extends Controller
                 $email,
                 (int) round(((float)$plan['amount_ngn']) * 100),
                 $reference,
-                ['type'=>'seller_subscription','supplier_id'=>$supplierId,'subscription_id'=>$subscription['id'],'plan_id'=>$plan['id'],'plan_code'=>$planCode]
+                ['type'=>'seller_subscription','supplier_id'=>$supplierId,'subscription_id'=>$subscription['id'],'plan_id'=>$plan['id'],'plan_code'=>$planCode,'callback_url'=>route('payments.paystack.subscription-callback')]
             );
             return redirect()->away($authorization['authorization_url']);
         } catch (RuntimeException $e) {
