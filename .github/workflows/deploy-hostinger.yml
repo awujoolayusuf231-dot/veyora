@@ -31,6 +31,12 @@ jobs:
             set -eu
             cd /home/u304159544/domains/veyorastore.online/public_html
 
+            # Hostinger's default /usr/bin/php may remain on PHP 8.3.
+            # Put the PHP 8.4 CLI first so Composer and Artisan use the same runtime.
+            export PATH="/opt/alt/php84/usr/bin:$PATH"
+            php -v
+            test "$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')" = "8.4"
+
             test -f artisan
             test -f composer.json
             test -f composer.lock
