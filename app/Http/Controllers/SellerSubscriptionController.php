@@ -269,10 +269,13 @@ class SellerSubscriptionController extends Controller
     {
         $id = $this->supplierId();
         try {
-            $rows = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'status'=>'eq.active','order'=>'created_at.desc','limit'=>1]);
+            $rows = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'status'=>'in.(active,past_due)','order'=>'created_at.desc','limit'=>1]);
             $subscription = $rows[0] ?? null;
             abort_unless($subscription,404);
-            if (!empty($subscription['paystack_subscription_code']) && !empty($subscription['paystack_email_token'])) {
+            if (!empty($subscription['paystack_subscription_code'])) {
+                if (empty($subscription['paystack_email_token'])) {
+                    return back()->withErrors(['subscription'=>'Paystack did not return the cancellation token for this recurring plan. Contact Veyora support before the next billing date.']);
+                }
                 $paystack->disableSubscription((string)$subscription['paystack_subscription_code'],(string)$subscription['paystack_email_token']);
             }
             $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], [
