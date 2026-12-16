@@ -12,7 +12,13 @@ class ShippingQuote
         $country = strtoupper((string) ($destination['shipping_country_code'] ?? 'NG'));
         if ($country !== 'NG') {
             if ($fallbackFee > 0) {
-                return ['fee'=>$fallbackFee,'method'=>'International delivery — pay on arrival','estimate'=>'Seller-provided estimate. Courier availability and final fee must be confirmed before dispatch.','payment'=>'pay_on_delivery'];
+                return [
+                    'fee'=>$fallbackFee,
+                    'method'=>'International delivery — pay on arrival',
+                    'estimate'=>'Seller-provided estimate. Courier availability and final fee must be confirmed before dispatch.',
+                    'payment'=>'pay_on_delivery',
+                    'delivery_fee_confirmation_required'=>false,
+                ];
             }
             throw new RuntimeException('International delivery needs a seller-set shipping estimate. Please contact the seller before paying for the product.');
         }
@@ -23,14 +29,23 @@ class ShippingQuote
         $isIbadan = str_contains($city, 'ibadan') || in_array($city, ['oluyole', 'idu', 'moniya'], true);
 
         if ($isOyo && $isIbadan) {
-            return ['fee'=>2500.00,'method'=>'Veyora delivery — pay on arrival','estimate'=>'Ibadan delivery estimate · Usually 1–3 business days','payment'=>'pay_on_delivery'];
-        }
-        if ($isOyo) {
-            return ['fee'=>5000.00,'method'=>'Veyora delivery — pay on arrival','estimate'=>'Other Oyo State delivery estimate · Usually 2–4 business days','payment'=>'pay_on_delivery'];
+            return [
+                'fee'=>2500.00,
+                'method'=>'Ibadan local delivery — pay on arrival',
+                'estimate'=>'Ibadan delivery fee: ₦2,500, payable directly to the delivery partner on arrival.',
+                'payment'=>'pay_on_delivery',
+                'delivery_fee_confirmation_required'=>false,
+            ];
         }
 
-        // Domestic delivery outside Oyo must never be quoted below ₦5,000.
-        $fee = max(5000.00, $fallbackFee);
-        return ['fee'=>$fee,'method'=>'Nationwide logistics — pay on arrival','estimate'=>'Estimated domestic delivery outside Oyo State. Minimum fee ₦5,000; final courier fee must be confirmed before dispatch.','payment'=>'pay_on_delivery'];
+        // Ignore legacy product-level flat fees for domestic manual delivery.
+        // Veyora confirms the actual courier fee with the customer before dispatch.
+        return [
+            'fee'=>0.00,
+            'method'=>'Delivery fee to be confirmed by Veyora logistics',
+            'estimate'=>'Your product payment does not include a delivery fee. Veyora logistics will contact you to confirm the delivery cost before dispatch.',
+            'payment'=>'after_confirmation',
+            'delivery_fee_confirmation_required'=>true,
+        ];
     }
 }
