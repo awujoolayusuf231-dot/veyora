@@ -10,7 +10,7 @@ use RuntimeException;
 
 class AdminSellerApplicationController extends Controller
 {
-    public function review(Request $request, string $id, SupabaseData $db): RedirectResponse
+    public function review(Request $request, string $id, SupabaseData $db, \\App\\Services\\NotificationService $notifications): RedirectResponse
     {
         $data = $request->validate([
             'verification_status'=>'required|in:verified,rejected,pending',
@@ -64,6 +64,8 @@ class AdminSellerApplicationController extends Controller
                 'verification_reviewed_by'=>in_array($status, ['verified','rejected'], true) ? session('supabase.user.id') : null,
                 'updated_at'=>now()->toIso8601String(),
             ]);
+
+            $notifications->notify($id, $status === 'verified' ? 'Seller application approved' : 'Seller application update', $status === 'verified' ? 'Your Veyora seller application has been approved. Seller tools are now available in your account.' : ($status === 'rejected' ? ('Your seller application needs attention. '.($data['verification_notes'] ?? 'Please review the feedback and contact support if you need help.')) : 'Your seller application status has been updated.'), 'supplier', $status === 'verified' ? route('supplier.dashboard') : route('seller.application'));
 
             return back()->with('status', $status === 'verified'
                 ? 'Seller application approved. Seller access has been granted.'
