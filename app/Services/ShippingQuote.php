@@ -43,7 +43,7 @@ class ShippingQuote
         return [
             'fee'=>0.00,
             'method'=>'Delivery fee to be confirmed by Veyora logistics',
-            'estimate'=>'Your product payment does not include a delivery fee. Veyora logistics will contact you to confirm the delivery cost before dispatch.',
+            'estimate'=>'Delivery fee will be confirmed by Veyora logistics before dispatch. Our team will call you to agree the cost; no estimated fee is added to your online payment.',
             'payment'=>'after_confirmation',
             'delivery_fee_confirmation_required'=>true,
         ];
