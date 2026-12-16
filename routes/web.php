@@ -36,6 +36,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::get('/account',[AccountController::class,'index'])->name('account');
  Route::get('/notifications',[NotificationController::class,'index'])->name('notifications.index');
  Route::post('/notifications/preferences',[NotificationController::class,'updatePreferences'])->name('notifications.preferences');
+ Route::post('/notifications/test-push',[NotificationController::class,'testPush'])->middleware('throttle:5,1')->name('notifications.test-push');
  Route::post('/notifications/push-permission',[NotificationController::class,'confirmPushPermission'])->name('notifications.push-permission');
  Route::post('/notifications/{id}/read',[NotificationController::class,'markRead'])->whereUuid('id')->name('notifications.read');
  Route::post('/notifications/read-all',[NotificationController::class,'markAllRead'])->name('notifications.read-all');
