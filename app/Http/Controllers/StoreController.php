@@ -409,7 +409,7 @@ class StoreController extends Controller
             $existing = (int)($cart[$key]['quantity'] ?? 0);
             $cart[$key] = [
                 'id'=>$productId, 'product_id'=>$productId, 'supplier_id'=>$product['supplier_id'] ?? ($item['supplier_id'] ?? null),
-                'name'=>$product['name'], 'slug'=>$product['slug'], 'price'=>(float)($item['unit_price'] ?? $product['price']),
+                'name'=>$product['name'], 'slug'=>$product['slug'], 'price'=>(float)($variant['price_ngn'] ?? $product['price']),
                 'currency'=>$product['currency'] ?? 'NGN', 'image_url'=>$product['image_url'] ?? null,
                 'quantity'=>min(20,$existing+$quantity), 'source_provider'=>$product['source_provider'] ?? 'manual',
                 'source_product_id'=>$product['source_product_id'] ?? ($item['source_product_id'] ?? null),
