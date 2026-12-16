@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Services\SupabaseData;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use App\Services\NotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use RuntimeException;
@@ -18,6 +20,7 @@ class NotificationController extends Controller
         $notifications=$db->select('user_notifications',['select'=>'id,title,message,type,action_url,is_read,created_at','user_id'=>'eq.'.$this->userId(),'order'=>'created_at.desc','limit'=>100],$this->token());
         $rows=$db->select('user_notification_preferences',['select'=>'email_enabled,push_enabled,marketing_email_enabled','user_id'=>'eq.'.$this->userId(),'limit'=>1],$this->token());
         $preferences=$rows[0] ?? ['email_enabled'=>false,'push_enabled'=>false,'marketing_email_enabled'=>false];
+        session(['notification_unread_count'=>count(array_filter($notifications, fn($item) => empty($item['is_read'])))]);
         return view('notifications.index',compact('notifications','preferences'));
     }
 
@@ -36,6 +39,17 @@ class NotificationController extends Controller
             else $db->insert('user_notification_preferences',$payload,$this->token());
             return back()->with('status','Your notification preferences have been saved.');
         } catch (RuntimeException $e) { report($e); return back()->withErrors(['notifications'=>'We could not save your notification preferences. Please try again.']); }
+    }
+
+    public function testNotification(NotificationService $notifications): JsonResponse
+    {
+        $result = $notifications->sendTest($this->userId());
+        $success = (bool)($result['in_app'] ?? false);
+        return response()->json([
+            'success'=>$success,
+            'channels'=>['in_app'=>$success,'push'=>$result['push'] ?? null,'email'=>$result['email'] ?? null],
+            'message'=>$success ? 'A test alert has been added to your Veyora inbox.' : 'We could not create a test alert. Please try again.',
+        ], $success ? 200 : 503);
     }
 
     public function confirmPushPermission(Request $request): RedirectResponse
