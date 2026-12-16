@@ -31,6 +31,7 @@
                 try {
                     await OneSignal.init({
                         appId: @json(config('onesignal.app_id')),
+                        safari_web_id: @json(config('onesignal.safari_web_id')),
                         serviceWorkerPath: '/OneSignalSDKWorker.js',
                         serviceWorkerParam: { scope: '/' }
                     });
@@ -39,6 +40,11 @@
                     @if(session()->has('supabase.user.id'))
                         try {
                             await OneSignal.login(@json((string) session('supabase.user.id')));
+                            @if(session('supabase.user.email_confirmed_at') || session('supabase.user.confirmed_at'))
+                                @if(filter_var((string) session('supabase.user.email'), FILTER_VALIDATE_EMAIL))
+                                    OneSignal.User.addEmail(@json((string) session('supabase.user.email')));
+                                @endif
+                            @endif
                         } catch (identityError) {
                             console.warn('Veyora notification identity sync will retry on a later visit:', identityError);
                         }
@@ -164,7 +170,6 @@ document.addEventListener('DOMContentLoaded', function () {
             if (button.disabled) return;
             if (!('Notification' in window)) return showStatus('This browser does not support web notifications.');
             if (Notification.permission === 'denied') return showStatus('Notifications are blocked. Allow them in your browser site settings, then try again.');
-            if (Notification.permission === 'granted') return showStatus('Notifications are already allowed for Veyora on this browser.');
             if (window.veyoraOneSignalLoadFailed) return showStatus('The notification service could not load. Check your connection and refresh the page.');
             if (!window.OneSignalDeferred) return showStatus('Notifications are not ready yet. Refresh the page and try again.');
 
@@ -187,10 +192,22 @@ document.addEventListener('DOMContentLoaded', function () {
             // Invoke the browser permission request directly from this click handler
             // so the browser's user-activation requirement is preserved.
             try {
-                const permissionRequest = sdk.Notifications.requestPermission();
-                Promise.resolve(permissionRequest).then(() => {
-                    if (Notification.permission === 'granted') finish('Notifications are now enabled for Veyora.', true);
-                    else if (Notification.permission === 'denied') finish('Notifications were blocked. Enable them in browser site settings.', false);
+                const permissionRequest = Notification.permission === 'granted'
+                    ? Promise.resolve(true)
+                    : sdk.Notifications.requestPermission();
+                Promise.resolve(permissionRequest).then(async () => {
+                    if (Notification.permission === 'granted') {
+                        await sdk.User.PushSubscription.optIn();
+                        const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+                        const sync = await fetch(@json(route('notifications.push-permission')), {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf},
+                            body: JSON.stringify({granted:true})
+                        });
+                        if (!sync.ok) throw new Error('Could not save browser permission.');
+                        finish('Browser permission and Veyora push subscription are enabled on this device.', true);
+                    } else if (Notification.permission === 'denied') finish('Notifications were blocked. Enable them in browser site settings.', false);
                     else finish('No permission was granted. You can try again whenever you are ready.', false);
                 }).catch((error) => {
                     console.error('Veyora notification permission failed:', error);
