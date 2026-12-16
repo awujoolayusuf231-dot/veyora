@@ -157,6 +157,12 @@ class SellerSubscriptionController extends Controller
             throw new RuntimeException('Paystack has not verified the exact NGN subscription amount.');
         }
 
+        $claim = $db->adminRpc('claim_seller_subscription_payment_processing', ['p_reference'=>$reference]);
+        if (($claim['claimed'] ?? false) !== true) {
+            if (($claim['already_processed'] ?? false) === true) return;
+            throw new RuntimeException('Subscription activation is already being processed. Please refresh in a moment.');
+        }
+
         $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','id'=>'eq.'.$payment['subscription_id'],'limit'=>1]);
         $subscription = $subscriptions[0] ?? null;
         if (!$subscription) throw new RuntimeException('Seller subscription record was not found.');
@@ -168,7 +174,7 @@ class SellerSubscriptionController extends Controller
         $authorizationCode = data_get($transactions,'authorization.authorization_code');
         $recurringCode = null;
         $emailToken = null;
-        if ($customerCode && $authorizationCode && !empty($plan['paystack_plan_code'])) {
+        if ($customerCode && $authorizationCode && data_get($transactions,'authorization.reusable') === true && !empty($plan['paystack_plan_code'])) {
             try {
                 $recurring = $paystack->createSubscription((string)$customerCode,(string)$plan['paystack_plan_code'],(string)$authorizationCode);
                 $recurringCode = $recurring['subscription_code'] ?? null;
@@ -194,7 +200,7 @@ class SellerSubscriptionController extends Controller
         $name = (string)($event['event'] ?? '');
         $data = $event['data'] ?? [];
         $subscriptionCode = (string)(data_get($data,'subscription.subscription_code') ?? data_get($data,'subscription_code') ?? '');
-        if ($subscriptionCode === '') return false;
+        if ($subscriptionCode === '' || (string)($data['reference'] ?? '') === '') return false;
 
         $rows = $db->adminSelect('seller_subscriptions', ['select'=>'id,amount_ngn','paystack_subscription_code'=>'eq.'.$subscriptionCode,'limit'=>1]);
         $subscription = $rows[0] ?? null;
