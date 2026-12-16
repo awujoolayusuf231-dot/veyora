@@ -39,7 +39,7 @@ class SellerSubscriptionController extends Controller
         $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>20]);
         $profile = $db->select('supplier_profiles', ['select'=>'verification_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
         $verificationStatus = $profile[0]['verification_status'] ?? 'pending';
-        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \\Illuminate\\Support\\Carbon::parse($s['grace_until'])->isFuture()) || !empty($s['auto_renew')));
+        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \\Illuminate\\Support\\Carbon::parse($s['grace_until'])->isFuture()) || !empty($s['auto_renew'])));
         return view('supplier.subscription', compact('plans','subscriptions','payments','current','verificationStatus'));
     }
 
