@@ -83,14 +83,14 @@ class SupplierOrderController extends Controller
                         'out_for_delivery'=>'Out for delivery', 'delivered'=>'Package delivered',
                         'failed'=>'Delivery attempt failed', 'returned'=>'Package returned',
                     ];
-                    $db->adminInsert('user_notifications', [
-                        'user_id'=>$order['customer_id'],
-                        'title'=>'Order '.$order['order_number'].' update',
-                        'message'=>$labels[$data['status']] ?? 'Your shipment status has changed.',
-                        'type'=>'order_update',
-                        'action_url'=>route('orders.show', $shipment['order_id']),
-                        'is_read'=>false,
-                    ]);
+                    app(\App\Services\NotificationService::class)->notify(
+                        (string)$order['customer_id'],
+                        'Order '.$order['order_number'].' update',
+                        $labels[$data['status']] ?? 'Your shipment status has changed.',
+                        'shipping',
+                        route('orders.show', $shipment['order_id']),
+                        'shipment:'.$id.':'.$data['status'].':'.now()->timestamp
+                    );
                 }
             }
 

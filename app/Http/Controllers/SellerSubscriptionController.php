@@ -243,6 +243,7 @@ class SellerSubscriptionController extends Controller
             'p_provider_response'=>$providerSummary,
         ]);
         if (($result['success'] ?? false) !== true) throw new RuntimeException($result['message'] ?? 'Could not activate the seller subscription.');
+        app(\App\Services\NotificationService::class)->notify((string)$payment['supplier_id'], 'Seller membership activated', 'Your '.$plan['name'].' membership payment has been confirmed. You can manage your plan and billing from your seller dashboard.', 'supplier', route('supplier.subscription'), 'seller-subscription-payment:'.$reference);
     }
 
     public function handleRenewalEvent(array $event, SupabaseData $db): bool
@@ -252,7 +253,7 @@ class SellerSubscriptionController extends Controller
         $subscriptionCode = (string)(data_get($data,'subscription.subscription_code') ?? data_get($data,'subscription_code') ?? '');
         if ($subscriptionCode === '') return false;
 
-        $rows = $db->adminSelect('seller_subscriptions', ['select'=>'id,amount_ngn,current_period_end','paystack_subscription_code'=>'eq.'.$subscriptionCode,'limit'=>1]);
+        $rows = $db->adminSelect('seller_subscriptions', ['select'=>'id,supplier_id,amount_ngn,current_period_end','paystack_subscription_code'=>'eq.'.$subscriptionCode,'limit'=>1]);
         $subscription = $rows[0] ?? null;
         if (!$subscription) return false;
 
@@ -301,7 +302,11 @@ class SellerSubscriptionController extends Controller
                 'p_amount_ngn'=>$amount,
                 'p_provider_response'=>$response,
             ]);
-            return ($result['success'] ?? false) === true;
+            if (($result['success'] ?? false) === true) {
+                if (!empty($subscription['supplier_id'])) app(\App\Services\NotificationService::class)->notify((string)$subscription['supplier_id'], 'Seller membership renewed', 'Your recurring Veyora seller membership payment has been confirmed.', 'supplier', route('supplier.subscription'), 'seller-renewal:'.$subscription['id'].':'.$reference);
+                return true;
+            }
+            return false;
         }
         if ($name === 'invoice.payment_failed') {
             $result = $db->adminRpc('fail_seller_subscription_renewal', [
@@ -309,7 +314,11 @@ class SellerSubscriptionController extends Controller
                 'p_reference'=>$reference,
                 'p_provider_response'=>$response,
             ]);
-            return ($result['success'] ?? false) === true;
+            if (($result['success'] ?? false) === true) {
+                if (!empty($subscription['supplier_id'])) app(\App\Services\NotificationService::class)->notify((string)$subscription['supplier_id'], 'Seller membership payment needs attention', 'We could not confirm your latest recurring membership payment. Please review your billing page.', 'supplier', route('supplier.subscription'), 'seller-renewal-failed:'.$subscription['id'].':'.$reference);
+                return true;
+            }
+            return false;
         }
         return false;
     }

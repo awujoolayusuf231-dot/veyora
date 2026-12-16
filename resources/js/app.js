@@ -10,15 +10,48 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const pushButton = document.getElementById('veyora-push-optin');
-    const emailButton = document.getElementById('veyora-email-optin');
+    const pushButton = document.getElementById('veyora-push-enable');
+    const emailButton = document.getElementById('veyora-email-enable');
 
     if (pushButton) {
         pushButton.addEventListener('click', async () => {
             if (!window.OneSignalDeferred) return;
             window.OneSignalDeferred.push(async (OneSignal) => {
                 await OneSignal.Notifications.requestPermission();
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+                    await fetch('/notifications/push-permission', {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':token,'Accept':'application/json'},body:JSON.stringify({granted:true})});
+                    const pref = document.querySelector('#veyora-notification-preferences input[name="push_enabled"]');
+                    if (pref) pref.checked = true;
+                    document.getElementById('veyora-notification-preferences')?.requestSubmit();
+                }
             });
+        });
+    }
+
+    const preferencesForm = document.getElementById('veyora-notification-preferences');
+    if (preferencesForm) {
+        preferencesForm.addEventListener('submit', async (event) => {
+            const emailPreference = preferencesForm.querySelector('input[name="email_enabled"]');
+            if (!emailPreference?.checked || preferencesForm.dataset.emailLinked === 'true') return;
+            event.preventDefault();
+            const email = emailButton?.dataset.email;
+            if (!window.OneSignalDeferred || !email) {
+                const status = document.getElementById('veyora-push-status');
+                if (status) status.textContent = 'Email subscription is not ready. Please refresh and try again.';
+                return;
+            }
+            try {
+                await new Promise((resolve, reject) => window.OneSignalDeferred.push(async (OneSignal) => {
+                    try { await OneSignal.User.addEmail(email); resolve(); } catch (error) { reject(error); }
+                }));
+                preferencesForm.dataset.emailLinked = 'true';
+                preferencesForm.requestSubmit();
+            } catch (error) {
+                console.error('Veyora email subscription failed:', error);
+                const status = document.getElementById('veyora-push-status');
+                if (status) status.textContent = 'Email subscription could not be confirmed. Please try again.';
+            }
         });
     }
 
@@ -30,6 +63,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!email) return;
                 await OneSignal.User.addEmail(email);
                 emailButton.textContent = 'Email updates enabled';
+                const preferencesForm = document.getElementById('veyora-notification-preferences');
+                if (preferencesForm) preferencesForm.dataset.emailLinked = 'true';
+                const pref = document.querySelector('#veyora-notification-preferences input[name="email_enabled"]');
+                if (pref) pref.checked = true;
+                document.getElementById('veyora-notification-preferences')?.requestSubmit();
                 emailButton.disabled = true;
             });
         });
