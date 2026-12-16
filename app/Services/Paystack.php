@@ -19,7 +19,7 @@ class Paystack implements PaymentGatewayInterface
     {
         $response = Http::withToken($this->secret())->acceptJson()->asJson()->timeout(25)->post('https://api.paystack.co/transaction/initialize', [
             'email'=>$email, 'amount'=>$amountKobo, 'currency'=>'NGN', 'reference'=>$reference,
-            'callback_url'=>route('payments.paystack.callback'), 'metadata'=>$metadata,
+            'callback_url'=>$metadata['callback_url'] ?? route('payments.paystack.callback'), 'metadata'=>array_diff_key($metadata, ['callback_url'=>true]),
         ]);
         if ($response->failed() || !$response->json('status') || !$response->json('data.authorization_url')) throw new RuntimeException($response->json('message') ?? 'Paystack could not start this payment.');
         return $response->json('data');
@@ -29,6 +29,48 @@ class Paystack implements PaymentGatewayInterface
     {
         $response = Http::withToken($this->secret())->acceptJson()->timeout(25)->get('https://api.paystack.co/transaction/verify/'.rawurlencode($reference));
         if ($response->failed() || !$response->json('status')) throw new RuntimeException($response->json('message') ?? 'Paystack could not verify this payment.');
+        return $response->json('data') ?? [];
+    }
+
+
+    public function createOrRetrievePlan(string $name, int $amountKobo, ?string $planCode = null): array
+    {
+        if ($planCode) return ['plan_code'=>$planCode];
+        $response = Http::withToken($this->secret())->acceptJson()->asJson()->timeout(25)->post('https://api.paystack.co/plan', [
+            'name'=>$name,
+            'amount'=>$amountKobo,
+            'interval'=>'monthly',
+            'currency'=>'NGN',
+        ]);
+        if ($response->failed() || !$response->json('status') || !$response->json('data.plan_code')) {
+            throw new RuntimeException($response->json('message') ?? 'Paystack could not create the recurring billing plan.');
+        }
+        return $response->json('data');
+    }
+
+    public function createSubscription(string $customerCode, string $planCode, string $authorizationCode): array
+    {
+        $response = Http::withToken($this->secret())->acceptJson()->asJson()->timeout(25)->post('https://api.paystack.co/subscription', [
+            'customer'=>$customerCode,
+            'plan'=>$planCode,
+            'authorization'=>$authorizationCode,
+        ]);
+        if ($response->failed() || !$response->json('status') || !$response->json('data.subscription_code')) {
+            throw new RuntimeException($response->json('message') ?? 'Paystack could not activate automatic monthly renewal.');
+        }
+        return $response->json('data');
+    }
+
+
+    public function disableSubscription(string $subscriptionCode, string $emailToken): array
+    {
+        $response = Http::withToken($this->secret())->acceptJson()->asJson()->timeout(25)->post('https://api.paystack.co/subscription/disable', [
+            'code'=>$subscriptionCode,
+            'token'=>$emailToken,
+        ]);
+        if ($response->failed() || !$response->json('status')) {
+            throw new RuntimeException($response->json('message') ?? 'Paystack could not stop automatic renewal.');
+        }
         return $response->json('data') ?? [];
     }
 

@@ -15,6 +15,31 @@ class SupplierProductController extends Controller
     private function token(): string { return (string) session('supabase.access_token'); }
     private function ownerId(): string { return (string) session('supabase.user.id'); }
 
+
+    private function subscriptionCapacity(SupabaseData $db): ?\Illuminate\Http\RedirectResponse
+    {
+        $subscriptions = $db->adminSelect('seller_subscriptions', [
+            'select'=>'id,plan_id,current_period_end,grace_until',
+            'supplier_id'=>'eq.'.$this->ownerId(),
+            'status'=>'in.(active,past_due)',
+            'order'=>'current_period_end.desc',
+            'limit'=>10,
+        ]);
+        $subscription = collect($subscriptions)->first(fn($item) =>
+            (!empty($item['current_period_end']) && \Illuminate\Support\Carbon::parse($item['current_period_end'])->isFuture())
+            || (!empty($item['grace_until']) && \Illuminate\Support\Carbon::parse($item['grace_until'])->isFuture())
+        );
+        if (!$subscription) return redirect()->route('supplier.subscription')->withErrors(['subscription'=>'Choose an active seller membership before adding more product listings.']);
+
+        $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'product_limit','id'=>'eq.'.$subscription['plan_id'],'limit'=>1]);
+        $limit = (int)($plans[0]['product_limit'] ?? 0);
+        $products = $db->select('products', ['select'=>'id','supplier_id'=>'eq.'.$this->ownerId(),'status'=>'neq.archived','limit'=>10000], $this->token());
+        if ($limit < 1 || count($products) >= $limit) {
+            return redirect()->route('supplier.subscription')->withErrors(['subscription'=>'You have reached your current plan product limit. Upgrade your plan to add more listings.']);
+        }
+        return null;
+    }
+
     private function gallery(Request $request, array $data): array
     {
         $imageUrls = array_key_exists('image_urls', $data)
@@ -85,13 +110,15 @@ class SupplierProductController extends Controller
         return view('supplier.products', compact('products'));
     }
 
-    public function create(SupabaseData $db): View
+    public function create(SupabaseData $db): View|\Illuminate\Http\RedirectResponse
     {
+        if ($redirect = $this->subscriptionCapacity($db)) return $redirect;
         return view('supplier.product-create', ['categories'=>$db->select('categories',['select'=>'id,name','order'=>'name.asc'])]);
     }
 
     public function store(Request $request, SupabaseData $db): RedirectResponse
     {
+        if ($redirect = $this->subscriptionCapacity($db)) return $redirect;
         $data = $request->validate([
             'name'=>'required|string|max:180','description'=>'nullable|string|max:5000',
             'price'=>'required|numeric|min:1','stock_quantity'=>'required|integer|min:0',

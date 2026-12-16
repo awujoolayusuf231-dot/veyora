@@ -9,10 +9,12 @@ use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AdminSourcingController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\SupplierOrderController;
+use App\Http\Controllers\SellerSubscriptionController;
 use Illuminate\Support\Facades\Route;
 Route::post('/market', [MarketController::class, 'update'])->middleware('throttle:20,1')->name('market.update');
 Route::get('/', [StoreController::class,'index'])->name('home');
 Route::get('/payments/paystack/callback', [PaystackController::class,'callback'])->name('payments.paystack.callback');
+Route::get('/payments/paystack/subscription-callback', [SellerSubscriptionController::class,'callback'])->name('payments.paystack.subscription-callback');
 Route::post('/payments/paystack/webhook', [PaystackController::class,'webhook'])->name('payments.paystack.webhook');
 Route::get('/products',[StoreController::class,'products'])->name('products.index');
 Route::get('/products/{slug}',[StoreController::class,'show'])->name('products.show');
@@ -36,6 +38,10 @@ Route::middleware('supabase.auth')->group(function(){
 });
 Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){
  Route::get('/',fn()=>view('supplier.dashboard'))->name('dashboard');
+ Route::get('/subscription',[SellerSubscriptionController::class,'index'])->name('subscription');
+ Route::post('/subscription/checkout',[SellerSubscriptionController::class,'checkout'])->middleware('throttle:5,1')->name('subscription.checkout');
+ Route::post('/subscription/cancel',[SellerSubscriptionController::class,'cancel'])->middleware('throttle:3,1')->name('subscription.cancel');
+ Route::get('/subscription/payments/{id}/receipt',[SellerSubscriptionController::class,'receipt'])->name('subscription.receipt');
  Route::get('/profile',[SupplierProfileController::class,'edit'])->name('profile');
  Route::post('/profile',[SupplierProfileController::class,'save'])->name('profile.save');
  Route::get('/products',[SupplierProductController::class,'index'])->name('products');
@@ -54,6 +60,8 @@ Route::middleware('supabase.auth:admin')->prefix('admin')->name('admin.')->group
  Route::post('/products',[AdminController::class,'storeProduct'])->name('products.store');
  Route::patch('/products/{id}',[AdminController::class,'updateProduct'])->name('products.update');
  Route::get('/suppliers',[AdminController::class,'suppliers'])->name('suppliers');
+ Route::get('/subscription-plans',[AdminController::class,'subscriptionPlans'])->name('subscription-plans');
+ Route::patch('/subscription-plans/{id}',[AdminController::class,'updateSubscriptionPlan'])->name('subscription-plans.update');
  Route::patch('/suppliers/{id}',[AdminController::class,'updateSupplier'])->name('suppliers.update');
  Route::get('/suppliers/{id}/documents/{type}',[SupplierProfileController::class,'verificationDocument'])->name('suppliers.documents');
  Route::get('/orders',[AdminController::class,'orders'])->name('orders');
