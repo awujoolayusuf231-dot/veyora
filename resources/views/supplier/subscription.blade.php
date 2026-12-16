@@ -40,7 +40,7 @@
 <section class="mt-9 rounded-2xl border border-slate-200 bg-white p-5">
 <h2 class="text-xl font-black">Payment history</h2>
 <div class="mt-4 overflow-x-auto"><table class="w-full min-w-[600px] text-left text-sm"><thead><tr class="border-b text-xs uppercase text-slate-500"><th class="py-3">Date</th><th>Reference</th><th>Amount</th><th>Type</th><th>Status</th></tr></thead><tbody>
-@forelse($payments as $payment)<tr class="border-b border-slate-100"><td class="py-3">{{ \Illuminate\Support\Carbon::parse($payment['created_at'])->format('d M Y') }}</td><td class="font-mono text-xs">{{ $payment['paystack_reference'] }}</td><td>₦{{ number_format((float)$payment['amount_ngn'],2) }}</td><td>{{ ucfirst($payment['payment_kind']) }}</td><td>{{ ucfirst($payment['status']) }}</td></tr>@empty<tr><td colspan="5" class="py-6 text-center text-slate-500">No subscription payments yet.</td></tr>@endforelse
+@forelse($payments as $payment)<tr class="border-b border-slate-100"><td class="py-3">{{ \Illuminate\Support\Carbon::parse($payment['created_at'])->format('d M Y') }}</td><td class="font-mono text-xs">{{ $payment['paystack_reference'] }}</td><td>₦{{ number_format((float)$payment['amount_ngn'],2) }}</td><td>{{ ucfirst($payment['payment_kind']) }}</td><td>{{ ucfirst($payment['status']) }} · <a class="font-bold text-emerald-800 underline" href="{{ route('supplier.subscription.receipt',$payment['id']) }}">Receipt</a></td></tr>@empty<tr><td colspan="5" class="py-6 text-center text-slate-500">No subscription payments yet.</td></tr>@endforelse
 </tbody></table></div>
 </section>
 </div>
