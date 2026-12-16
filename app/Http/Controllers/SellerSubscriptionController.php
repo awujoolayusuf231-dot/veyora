@@ -21,9 +21,10 @@ class SellerSubscriptionController extends Controller
         $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'*','active'=>'eq.true','order'=>'sort_order.asc']);
         $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>10]);
         foreach ($subscriptions as $subscription) {
-            if (in_array($subscription['status'] ?? '', ['active','past_due'], true)
-                && !empty($subscription['current_period_end'])
-                && now()->greaterThan(\Illuminate\Support\Carbon::parse($subscription['current_period_end'])->addDays(5))) {
+            $expiry = !empty($subscription['grace_until'])
+                ? \Illuminate\Support\Carbon::parse($subscription['grace_until'])
+                : (!empty($subscription['current_period_end']) ? \Illuminate\Support\Carbon::parse($subscription['current_period_end'])->addDays(5) : null);
+            if (in_array($subscription['status'] ?? '', ['active','past_due'], true) && $expiry && now()->greaterThan($expiry)) {
                 $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','auto_renew'=>false,'updated_at'=>now()->toIso8601String()]);
             }
         }
@@ -31,7 +32,7 @@ class SellerSubscriptionController extends Controller
         $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>20]);
         $profile = $db->select('supplier_profiles', ['select'=>'verification_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
         $verificationStatus = $profile[0]['verification_status'] ?? 'pending';
-        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true));
+        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \Illuminate\Support\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \Illuminate\Support\Carbon::parse($s['grace_until'])->isFuture())));
         return view('supplier.subscription', compact('plans','subscriptions','payments','current','verificationStatus'));
     }
 
@@ -45,12 +46,16 @@ class SellerSubscriptionController extends Controller
                 return back()->withErrors(['subscription'=>'Your seller identity must be verified before you can activate a paid plan.']);
             }
             $existingActive = $db->adminSelect('seller_subscriptions', [
-                'select'=>'id,current_period_end',
+                'select'=>'id,current_period_end,grace_until',
                 'supplier_id'=>'eq.'.$supplierId,
                 'status'=>'in.(active,past_due)',
-                'current_period_end'=>'gt.'.now()->toIso8601String(),
-                'limit'=>1,
+                'order'=>'created_at.desc',
+                'limit'=>10,
             ]);
+            $existingActive = array_filter($existingActive, fn($item) =>
+                (!empty($item['current_period_end']) && \Illuminate\Support\Carbon::parse($item['current_period_end'])->isFuture())
+                || (!empty($item['grace_until']) && \Illuminate\Support\Carbon::parse($item['grace_until'])->isFuture())
+            );
             if ($existingActive) {
                 return back()->withErrors(['subscription'=>'You already have a paid membership period. You can choose another plan after it expires; stop automatic renewal from your membership page if you do not want another charge.']);
             }
