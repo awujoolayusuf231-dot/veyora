@@ -2,9 +2,9 @@ name: Veyora application checks
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feature/phase-5-seller-subscriptions]
   push:
-    branches: [main]
+    branches: [main, feature/phase-5-1-seller-onboarding]
 
 jobs:
   php-tests:
