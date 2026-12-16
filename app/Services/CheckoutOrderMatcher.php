@@ -15,7 +15,7 @@ class CheckoutOrderMatcher
         }
 
         return $this->itemSignature($savedItems, true) === $this->itemSignature($cart, false)
-            && $this->destinationSignature($order, true) === $this->destinationSignature($destination, false);
+            && $this->destinationSignature($order) === $this->destinationSignature($destination);
     }
 
     private function itemSignature(array $items, bool $fromOrder): string
@@ -32,7 +32,7 @@ class CheckoutOrderMatcher
         return hash('sha256', json_encode($rows, JSON_UNESCAPED_SLASHES) ?: '[]');
     }
 
-    private function destinationSignature(array $data, bool $fromOrder): string
+    private function destinationSignature(array $data): string
     {
         $fields = [
             'shipping_name',
