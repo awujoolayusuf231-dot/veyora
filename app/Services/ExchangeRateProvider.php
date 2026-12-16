@@ -40,8 +40,10 @@ class ExchangeRateProvider
                     }
                 }
 
-                if (!$clean) {
-                    throw new RuntimeException('No usable exchange rates were returned.');
+                foreach (array_keys(config('market.currencies', [])) as $currencyCode) {
+                    if ($currencyCode !== 'USD' && !isset($clean[$currencyCode])) {
+                        throw new RuntimeException('The exchange-rate provider returned incomplete currency data.');
+                    }
                 }
 
                 Cache::put(self::STALE_KEY, $clean, now()->addDays(3));

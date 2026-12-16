@@ -33,48 +33,62 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->singleton(MarketCurrency::class, fn () => new MarketCurrency(config('market')));
 
-        View::composer('layout', function ($view) {
-            $marketService = app(MarketCurrency::class);
-            $countryCode = (string) session('veyora.market.country', config('market.default_country', 'NG'));
-            try {
-                $country = $marketService->country($countryCode);
-            } catch (\InvalidArgumentException $exception) {
-                $country = $marketService->defaultCountry();
+        View::composer('*', function ($view) {
+            $request = request();
+            $marketViewData = $request->attributes->get('veyora.market.view_data');
+
+            if (!is_array($marketViewData)) {
+                $marketService = app(MarketCurrency::class);
+                $countryCode = (string) session('veyora.market.country', config('market.default_country', 'NG'));
+                try {
+                    $country = $marketService->country($countryCode);
+                } catch (\InvalidArgumentException $exception) {
+                    $country = $marketService->defaultCountry();
+                }
+
+                $currencyCode = (string) session('veyora.market.currency', $country['currency']);
+                try {
+                    $currency = $marketService->currency($currencyCode);
+                } catch (\InvalidArgumentException $exception) {
+                    $currency = $marketService->currency($country['currency']);
+                }
+
+                $rates = [];
+                try {
+                    $rates = app(ExchangeRateProvider::class)->usdRates();
+                } catch (\RuntimeException $exception) {
+                    // The store remains usable; prices fall back to their source currency.
+                }
+
+                $targetCurrency = $currency['code'];
+                $targetSymbol = $currency['symbol'];
+                $marketViewData = [
+                    'veyoraMarketCountry' => $country,
+                    'veyoraMarketCurrency' => $currency,
+                    'veyoraMarketCountries' => collect(config('market.countries'))
+                        ->filter(fn ($market) => $market['enabled'] ?? false)
+                        ->all(),
+                    'veyoraMarketRatesAvailable' => !empty($rates),
+                    'veyoraDisplayPrice' => function (float|int $amount, string $sourceCurrency) use ($rates, $targetCurrency, $targetSymbol, $marketService): array {
+                        try {
+                            $value = $marketService->convertForDisplay($amount, $sourceCurrency, $targetCurrency, $rates);
+                            return [
+                                'amount' => $value,
+                                'currency' => $targetCurrency,
+                                'symbol' => $targetSymbol,
+                                'converted' => strtoupper($sourceCurrency) !== $targetCurrency,
+                            ];
+                        } catch (\InvalidArgumentException $exception) {
+                            $source = strtoupper($sourceCurrency);
+                            return ['amount' => (float) $amount, 'currency' => $source, 'symbol' => $source.' ', 'converted' => false];
+                        }
+                    },
+                ];
+
+                $request->attributes->set('veyora.market.view_data', $marketViewData);
             }
 
-            $currencyCode = (string) session('veyora.market.currency', $country['currency']);
-            try {
-                $currency = $marketService->currency($currencyCode);
-            } catch (\InvalidArgumentException $exception) {
-                $currency = $marketService->currency($country['currency']);
-            }
-
-            $rates = [];
-            try {
-                $rates = app(ExchangeRateProvider::class)->usdRates();
-            } catch (\RuntimeException $exception) {
-                // The store remains usable; prices fall back to their source currency.
-            }
-
-            $view->with([
-                'veyoraMarketCountry' => $country,
-                'veyoraMarketCurrency' => $currency,
-                'veyoraMarketCountries' => collect(config('market.countries'))
-                    ->filter(fn ($market) => $market['enabled'] ?? false)
-                    ->all(),
-                'veyoraMarketRatesAvailable' => !empty($rates),
-                'veyoraDisplayPrice' => function (float|int $amount, string $sourceCurrency): array {
-                    try {
-                        $target = (string) session('veyora.market.currency', config('market.default_currency', 'NGN'));
-                        $rates = app(ExchangeRateProvider::class)->usdRates();
-                        $value = app(MarketCurrency::class)->convertForDisplay($amount, $sourceCurrency, $target, $rates);
-                        $currency = app(MarketCurrency::class)->currency($target);
-                        return ['amount' => $value, 'currency' => $target, 'symbol' => $currency['symbol'], 'converted' => strtoupper($sourceCurrency) !== $target];
-                    } catch (\Throwable $exception) {
-                        return ['amount' => (float) $amount, 'currency' => strtoupper($sourceCurrency), 'symbol' => strtoupper($sourceCurrency).' ', 'converted' => false];
-                    }
-                },
-            ]);
+            $view->with($marketViewData);
         });
     }
 }
