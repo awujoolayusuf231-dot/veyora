@@ -128,6 +128,33 @@ document.querySelectorAll('form.js-onesignal-logout').forEach((form) => {
 
 // Send an end-to-end notification test from the signed-in account.
 document.addEventListener('DOMContentLoaded', () => {
+
+    const filterButtons = document.querySelectorAll('[data-notification-filter]');
+    filterButtons.forEach((filterButton) => {
+        filterButton.addEventListener('click', () => {
+            const mode = filterButton.dataset.notificationFilter;
+            filterButtons.forEach((button) => {
+                const active = button === filterButton;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            document.querySelectorAll('[data-notification-entry]').forEach((entry) => {
+                entry.hidden = mode === 'unread' && entry.dataset.read === 'true';
+            });
+            const inbox = document.querySelector('.notification-inbox-panel');
+            const empty = inbox?.querySelector('.notification-filter-empty');
+            const visible = [...(inbox?.querySelectorAll('[data-notification-entry]') || [])].some((entry) => !entry.hidden);
+            if (!visible && inbox && !empty) {
+                const notice = document.createElement('p');
+                notice.className = 'notification-filter-empty notification-help';
+                notice.textContent = 'You are all caught up. There are no unread notifications.';
+                inbox.querySelector('.notification-filter-row')?.after(notice);
+            } else if (visible) {
+                empty?.remove();
+            }
+        });
+    });
+
     const button = document.getElementById('veyora-test-notification');
     const output = document.getElementById('veyora-test-result');
     if (!button || !output) return;
@@ -157,7 +184,34 @@ document.addEventListener('DOMContentLoaded', () => {
             if ('Notification' in window && Notification.permission === 'granted') {
                 try { new Notification('Veyora notification test', { body: 'Your browser can display Veyora alerts.', icon: '/images/veyora-market-logo.png' }); } catch (error) { console.warn('Local notification preview unavailable:', error); }
             }
-            window.setTimeout(() => window.location.reload(), 1600);
+            const inbox = document.querySelector('.notification-inbox-panel');
+            const emptyState = inbox?.querySelector('.notification-empty-state');
+            emptyState?.remove();
+            if (inbox) {
+                const entry = document.createElement('article');
+                entry.className = 'notification-entry is-unread notification-test-preview-entry';
+                entry.dataset.notificationEntry = '';
+                entry.dataset.read = 'false';
+                entry.innerHTML = '<span class="notification-entry-icon notification-type-general">✳</span><div class="notification-entry-content"><div class="notification-entry-top"><strong>Veyora notification test</strong><time>Just now</time></div><p>Your notification centre is connected. Important order and account updates will appear here.</p><div class="notification-entry-actions"><a href="/notifications">View details ↗</a></div></div><span class="notification-unread-dot" aria-label="Unread"></span>';
+                const filterRow = inbox.querySelector('.notification-filter-row');
+                filterRow?.after(entry);
+            }
+            const unread = document.getElementById('notification-unread-total');
+            if (unread) {
+                const current = Number.parseInt(unread.textContent, 10) || 0;
+                unread.textContent = (current + 1) + ' unread';
+            }
+            if ('Notification' in window && Notification.permission === 'granted') {
+                try {
+                    new Notification('Veyora notification test', {
+                        body: 'Your notification centre is connected. Important order and account updates will appear here.',
+                        icon: '/images/veyora-market-logo.png',
+                        tag: 'veyora-notification-test'
+                    });
+                } catch (error) {
+                    console.warn('Browser notification preview unavailable:', error);
+                }
+            }
         } catch (error) {
             console.error('Veyora test notification failed:', error);
             output.textContent = error.message || 'Could not send the test. Please refresh and try again.';
