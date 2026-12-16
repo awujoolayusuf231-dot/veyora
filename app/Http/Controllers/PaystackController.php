@@ -13,32 +13,32 @@ class PaystackController extends Controller
     public function callback(Request $request, PaymentGatewayInterface $paystack, SupabaseData $db): RedirectResponse
     {
         $reference = (string) ($request->query('reference') ?: $request->query('trxref', ''));
-        if ($reference === '') return redirect()->route('account')->withErrors(['payment'=>'We could not identify this payment. Please contact Veyora support with your receipt.']);
+        if ($reference === '') return redirect()->route('account')->withErrors(['payment'=>'We could not identify this payment.']);
 
         try {
+            $orderRows = $db->adminSelect('orders', ['select'=>'id','payment_reference'=>'eq.'.$reference,'limit'=>1]);
+            if (!$orderRows) {
+                app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\\App\\Services\\Paystack::class));
+                $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'supplier_id,status','paystack_reference'=>'eq.'.$reference,'limit'=>1]);
+                $payment = $payments[0] ?? null;
+                if (!$payment || ($payment['status'] ?? '') !== 'success') return redirect()->route('login')->withErrors(['subscription'=>'Subscription payment is awaiting confirmation.']);
+                if ((string)session('supabase.user.id','') === (string)$payment['supplier_id']) return redirect()->route('supplier.subscription')->with('status','Subscription payment confirmed successfully.');
+                session(['url.intended'=>route('supplier.subscription')]);
+                return redirect()->route('login')->with('status','Subscription payment confirmed. Sign in to manage your membership.');
+            }
+
             $this->verifyAndUpdate($reference, $paystack, $db);
-            $rows = $db->adminSelect('orders', [
-                'select'=>'id,customer_id,payment_status,order_number',
-                'payment_reference'=>'eq.'.$reference,'limit'=>1,
-            ]);
+            $rows = $db->adminSelect('orders', ['select'=>'id,customer_id,payment_status,order_number','payment_reference'=>'eq.'.$reference,'limit'=>1]);
             $order = $rows[0] ?? null;
-            if (!$order || ($order['payment_status'] ?? '') !== 'paid') {
-                return redirect()->route('account')->withErrors(['payment'=>'Payment confirmation is still processing. Please refresh your orders shortly.']);
-            }
-
+            if (!$order || ($order['payment_status'] ?? '') !== 'paid') return redirect()->route('account')->withErrors(['payment'=>'Payment confirmation is still processing.']);
             $userId = (string) session('supabase.user.id', '');
-            if ($userId !== '' && hash_equals((string)$order['customer_id'], $userId)) {
-                return redirect()->route('orders.show', $order['id'])->with('status', 'Payment successful. Order '.$order['order_number'].' confirmed.');
-            }
-            if ($userId !== '') {
-                return redirect()->route('account')->withErrors(['payment'=>'This payment belongs to a different Veyora account. Sign out and sign in with the account used at checkout to view the order.']);
-            }
-
+            if ($userId !== '' && hash_equals((string)$order['customer_id'], $userId)) return redirect()->route('orders.show', $order['id'])->with('status', 'Payment successful. Order '.$order['order_number'].' confirmed.');
+            if ($userId !== '') return redirect()->route('account')->withErrors(['payment'=>'This payment belongs to a different Veyora account.']);
             session(['url.intended'=>route('orders.show', $order['id'])]);
             return redirect()->route('login')->with('status', 'Payment successful. Sign in to view your confirmed order.');
-        } catch (\Throwable $e) {
+        } catch (\\Throwable $e) {
             report($e);
-            return redirect()->route('account')->withErrors(['payment'=>'We received your payment return but could not finish confirming the order. Contact support with your Paystack reference.']);
+            return redirect()->route('account')->withErrors(['payment'=>'We received your payment return but could not finish confirming it. Contact support with your Paystack reference.']);
         }
     }
 
@@ -46,11 +46,24 @@ class PaystackController extends Controller
     {
         if (!$paystack->validWebhookSignature($request->getContent(), $request->header('x-paystack-signature'))) return response()->json(['message'=>'Invalid signature.'], 401);
         $event = $request->json()->all();
-        if (($event['event'] ?? '') !== 'charge.success') return response()->json(['received'=>true]);
+        $eventName = (string)($event['event'] ?? '');
+
+        if (in_array($eventName, ['invoice.payment_success','invoice.payment_failed'], true)) {
+            try {
+                $handled = app(SellerSubscriptionController::class)->handleRenewalEvent($event, $db);
+                return $handled ? response()->json(['received'=>true]) : response()->json(['message'=>'Subscription renewal could not be matched.'], 422);
+            } catch (\\Throwable $e) { report($e); return response()->json(['message'=>'Subscription renewal could not be processed.'], 422); }
+        }
+
+        if ($eventName !== 'charge.success') return response()->json(['received'=>true]);
         $reference = (string) data_get($event, 'data.reference', '');
         if ($reference === '') return response()->json(['message'=>'Missing reference.'], 422);
-        try { $this->verifyAndUpdate($reference, $paystack, $db); return response()->json(['received'=>true]); }
-        catch (\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
+        try {
+            $orders = $db->adminSelect('orders', ['select'=>'id','payment_reference'=>'eq.'.$reference,'limit'=>1]);
+            if (!$orders) app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\\App\\Services\\Paystack::class));
+            else $this->verifyAndUpdate($reference, $paystack, $db);
+            return response()->json(['received'=>true]);
+        } catch (\\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
     }
 
     private function verifyAndUpdate(string $reference, PaymentGatewayInterface $paystack, SupabaseData $db): void
