@@ -61,6 +61,19 @@ class Paystack implements PaymentGatewayInterface
         return $response->json('data');
     }
 
+
+    public function disableSubscription(string $subscriptionCode, string $emailToken): array
+    {
+        $response = Http::withToken($this->secret())->acceptJson()->asJson()->timeout(25)->post('https://api.paystack.co/subscription/disable', [
+            'code'=>$subscriptionCode,
+            'token'=>$emailToken,
+        ]);
+        if ($response->failed() || !$response->json('status')) {
+            throw new RuntimeException($response->json('message') ?? 'Paystack could not stop automatic renewal.');
+        }
+        return $response->json('data') ?? [];
+    }
+
     public function validWebhookSignature(string $rawBody, ?string $signature): bool
     {
         if (!$signature || !config('paystack.secret_key')) return false;
