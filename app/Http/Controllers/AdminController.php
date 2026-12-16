@@ -167,10 +167,22 @@ class AdminController extends Controller
 
     public function updateSupplier(Request $request, string $id, SupabaseData $db): RedirectResponse
     {
-        $data = $request->validate(['verification_status'=>'required|in:verified,rejected,pending']);
+        $data = $request->validate([
+            'verification_status'=>'required|in:verified,rejected,pending',
+            'verification_notes'=>'nullable|string|max:2000',
+        ]);
         try {
-            $db->update('supplier_profiles', ['id'=>'eq.'.$id], ['verification_status'=>$data['verification_status'],'updated_at'=>now()->toIso8601String()], $this->token());
-            return back()->with('status', 'Supplier verification status updated.');
+            $rows = $db->adminSelect('supplier_profiles', ['select'=>'id,verification_status','id'=>'eq.'.$id,'limit'=>1]);
+            abort_unless($rows, 404);
+            $status = $data['verification_status'];
+            $db->adminUpdate('supplier_profiles', ['id'=>'eq.'.$id], [
+                'verification_status'=>$status,
+                'verification_notes'=>$data['verification_notes'] ?? null,
+                'verification_reviewed_at'=>in_array($status, ['verified','rejected'], true) ? now()->toIso8601String() : null,
+                'verification_reviewed_by'=>in_array($status, ['verified','rejected'], true) ? session('supabase.user.id') : null,
+                'updated_at'=>now()->toIso8601String(),
+            ]);
+            return back()->with('status', 'Seller verification decision saved.');
         } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
     }
 
