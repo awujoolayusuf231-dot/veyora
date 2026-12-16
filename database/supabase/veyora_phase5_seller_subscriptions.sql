@@ -200,3 +200,96 @@ grant execute on function public.confirm_seller_subscription_payment(text,text,t
 grant execute on function public.fail_seller_subscription_payment(text,jsonb) to service_role;
 
 comment on table public.seller_subscription_payments is 'Auditable Paystack payment records for seller subscriptions. NGN only.';
+
+
+create or replace function public.confirm_seller_subscription_renewal(
+    p_subscription_code text,
+    p_reference text,
+    p_amount_ngn numeric,
+    p_provider_response jsonb default '{}'::jsonb
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_subscription public.seller_subscriptions%rowtype;
+    v_now timestamptz := now();
+begin
+    select * into v_subscription
+    from public.seller_subscriptions
+    where paystack_subscription_code = p_subscription_code
+    for update;
+    if not found then return jsonb_build_object('success', false, 'message', 'Recurring subscription not found.'); end if;
+
+    if exists(select 1 from public.seller_subscription_payments where paystack_reference = p_reference and status = 'success') then
+        return jsonb_build_object('success', true, 'already_processed', true);
+    end if;
+    if round(p_amount_ngn,2) <> round(v_subscription.amount_ngn,2) then
+        return jsonb_build_object('success', false, 'message', 'Renewal amount does not match the subscription price.');
+    end if;
+
+    insert into public.seller_subscription_payments
+        (subscription_id,supplier_id,plan_id,paystack_reference,amount_ngn,status,payment_kind,paid_at,provider_response)
+    values
+        (v_subscription.id,v_subscription.supplier_id,v_subscription.plan_id,p_reference,p_amount_ngn,'success','renewal',v_now,coalesce(p_provider_response,'{}'::jsonb))
+    on conflict (paystack_reference) do nothing;
+
+    update public.seller_subscriptions
+    set status='active',
+        current_period_start=case when current_period_end is not null and current_period_end > v_now then current_period_end else v_now end,
+        current_period_end=case when current_period_end is not null and current_period_end > v_now then current_period_end else v_now end + interval '1 month',
+        grace_until=null,
+        last_payment_at=v_now,
+        next_payment_at=case when current_period_end is not null and current_period_end > v_now then current_period_end else v_now end + interval '1 month',
+        last_payment_reference=p_reference,
+        last_payment_status='success',
+        updated_at=v_now
+    where id=v_subscription.id;
+
+    return jsonb_build_object('success', true);
+end;
+$$;
+
+create or replace function public.fail_seller_subscription_renewal(
+    p_subscription_code text,
+    p_reference text,
+    p_provider_response jsonb default '{}'::jsonb
+) returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_subscription public.seller_subscriptions%rowtype;
+begin
+    select * into v_subscription from public.seller_subscriptions
+    where paystack_subscription_code=p_subscription_code for update;
+    if not found then return jsonb_build_object('success', false, 'message', 'Recurring subscription not found.'); end if;
+
+    if p_reference is not null then
+        insert into public.seller_subscription_payments
+            (subscription_id,supplier_id,plan_id,paystack_reference,amount_ngn,status,payment_kind,provider_response)
+        values
+            (v_subscription.id,v_subscription.supplier_id,v_subscription.plan_id,p_reference,v_subscription.amount_ngn,'failed','renewal',coalesce(p_provider_response,'{}'::jsonb))
+        on conflict (paystack_reference) do update
+            set status=case when seller_subscription_payments.status='success' then 'success' else 'failed' end,
+                provider_response=excluded.provider_response,
+                updated_at=now();
+    end if;
+
+    update public.seller_subscriptions
+    set status=case when current_period_end is not null and current_period_end > now() then 'active' else 'past_due' end,
+        grace_until=case when current_period_end is not null and current_period_end > now() then null else now() + interval '5 days' end,
+        last_payment_status='failed',
+        updated_at=now()
+    where id=v_subscription.id;
+
+    return jsonb_build_object('success', true);
+end;
+$$;
+
+revoke all on function public.confirm_seller_subscription_renewal(text,text,numeric,jsonb) from public, anon, authenticated;
+revoke all on function public.fail_seller_subscription_renewal(text,text,jsonb) from public, anon, authenticated;
+grant execute on function public.confirm_seller_subscription_renewal(text,text,numeric,jsonb) to service_role;
+grant execute on function public.fail_seller_subscription_renewal(text,text,jsonb) to service_role;
