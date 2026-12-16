@@ -10,7 +10,7 @@ use RuntimeException;
 
 class AdminSellerApplicationController extends Controller
 {
-    public function review(Request $request, string $id, SupabaseData $db, \\App\\Services\\NotificationService $notifications): RedirectResponse
+    public function review(Request $request, string $id, SupabaseData $db, \App\Services\NotificationService $notifications): RedirectResponse
     {
         $data = $request->validate([
             'verification_status'=>'required|in:verified,rejected,pending',
