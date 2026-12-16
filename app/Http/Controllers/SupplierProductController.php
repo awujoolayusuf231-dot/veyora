@@ -1,13 +1,14 @@
 <?php
-namespace App\\Http\\Controllers;
 
-use App\\Services\\SupabaseData;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Str;
-use Illuminate\\View\\View;
-use Illuminate\\Http\\RedirectResponse;
+namespace App\Http\Controllers;
+
+use App\Services\SupabaseData;
+use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
+use Illuminate\Http\RedirectResponse;
 use RuntimeException;
-use Illuminate\\Support\\Facades\\Storage;
+use Illuminate\Support\Facades\Storage;
 
 class SupplierProductController extends Controller
 {
@@ -16,10 +17,54 @@ class SupplierProductController extends Controller
 
     private function gallery(Request $request, array $data): array
     {
-        $lines = preg_split('/\\r\\n|\\r|\\n/', (string) ($data['image_urls'] ?? ''));
-        $urls = array_values(array_filter(array_map('trim', $lines), fn($url) => filter_var($url, FILTER_VALIDATE_URL)));
+        $imageUrls = array_key_exists('image_urls', $data)
+            ? (string) ($data['image_urls'] ?? '')
+            : implode("\n", $data['existing_image_urls'] ?? []);
+        $lines = preg_split('/\\r\\n|\\r|\\n/', $imageUrls) ?: [];
+        $urls = array_values(array_filter(
+            array_map('trim', $lines),
+            fn ($url) => $this->isSafeImageUrl($url)
+        ));
         foreach ($request->file('images', []) as $file) { $path = $file->store('products', 'public'); $urls[] = Storage::disk('public')->url($path); }
         return array_values(array_unique($urls));
+    }
+
+    private function existingGallery(array $product): array
+    {
+        $gallery = $product['gallery_images'] ?? [];
+        if (is_string($gallery)) {
+            $gallery = json_decode($gallery, true);
+        }
+        if (!is_array($gallery)) {
+            $gallery = [];
+        }
+        $gallery = array_values(array_filter(
+            $gallery,
+            fn ($url) => is_string($url) && $this->isSafeImageUrl($url)
+        ));
+
+        if (!$gallery && is_string($product['image_url'] ?? null) && $this->isSafeImageUrl($product['image_url'])) {
+            return [$product['image_url']];
+        }
+
+        return $gallery;
+    }
+
+    private function isSafeImageUrl(string $url): bool
+    {
+        if (str_starts_with($url, '/storage/') && !str_starts_with($url, '//')) {
+            return !str_contains($url, '\\')
+                && !preg_match('~(?:^|/)\.\.(?:/|$)~', $url);
+        }
+
+        $parts = parse_url($url);
+
+        return filter_var($url, FILTER_VALIDATE_URL) !== false
+            && is_array($parts)
+            && isset($parts['host'])
+            && in_array(strtolower((string) ($parts['scheme'] ?? '')), ['http', 'https'], true)
+            && !isset($parts['user'])
+            && !isset($parts['pass']);
     }
 
     private function variants(array $data): array
@@ -76,8 +121,7 @@ class SupplierProductController extends Controller
         $rows = $db->select('products',['select'=>'*','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId(),'source_provider'=>'eq.manual','limit'=>1],$this->token());
         abort_unless($rows,404);
         $product = $rows[0];
-        $gallery = $product['gallery_images'] ?? [];
-        if (is_string($gallery)) $gallery = json_decode($gallery,true) ?: [];
+        $gallery = $this->existingGallery($product);
         $variants = $product['manual_variants'] ?? [];
         if (is_string($variants)) $variants = json_decode($variants,true) ?: [];
         $product['image_urls_text'] = implode("\n",$gallery);
@@ -93,11 +137,15 @@ class SupplierProductController extends Controller
             'category_id'=>'nullable|integer','origin_country'=>'required|string|max:100',
             'shipping_info'=>'nullable|string|max:1000','image_urls'=>'nullable|string|max:12000',
             'variant_lines'=>'nullable|string|max:4000',
+            'images'=>'nullable|array|max:10','images.*'=>'image|max:5120',
         ]);
         try {
-            $owned = $db->select('products',['select'=>'id','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId(),'source_provider'=>'eq.manual','limit'=>1],$this->token());
+            $owned = $db->select('products',['select'=>'id,image_url,gallery_images','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId(),'source_provider'=>'eq.manual','limit'=>1],$this->token());
             abort_unless($owned,404);
-            $gallery = $this->gallery($data);
+            if (!$request->exists('image_urls')) {
+                $data['existing_image_urls'] = $this->existingGallery($owned[0]);
+            }
+            $gallery = $this->gallery($request, $data);
             $db->update('products',['id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->ownerId()],[
                 'name'=>$data['name'],'description'=>$data['description'] ?? null,'price'=>$data['price'],
                 'stock_quantity'=>$data['stock_quantity'],'category_id'=>$data['category_id'] ?? null,
