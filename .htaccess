@@ -1,0 +1,7 @@
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+
+    # The domain's document root is the Laravel project directory.
+    # Serve the application through Laravel's public directory.
+    RewriteRule ^(.*)$ public/$1 [L]
+</IfModule>
