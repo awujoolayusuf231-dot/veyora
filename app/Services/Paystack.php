@@ -19,7 +19,7 @@ class Paystack implements PaymentGatewayInterface
     {
         $response = Http::withToken($this->secret())->acceptJson()->asJson()->timeout(25)->post('https://api.paystack.co/transaction/initialize', [
             'email'=>$email, 'amount'=>$amountKobo, 'currency'=>'NGN', 'reference'=>$reference,
-            'callback_url'=>route('payments.paystack.callback'), 'metadata'=>$metadata,
+            'callback_url'=>$metadata['callback_url'] ?? route('payments.paystack.callback'), 'metadata'=>array_diff_key($metadata, ['callback_url'=>true]),
         ]);
         if ($response->failed() || !$response->json('status') || !$response->json('data.authorization_url')) throw new RuntimeException($response->json('message') ?? 'Paystack could not start this payment.');
         return $response->json('data');
