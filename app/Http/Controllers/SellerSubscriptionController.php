@@ -243,6 +243,7 @@ class SellerSubscriptionController extends Controller
             'p_provider_response'=>$providerSummary,
         ]);
         if (($result['success'] ?? false) !== true) throw new RuntimeException($result['message'] ?? 'Could not activate the seller subscription.');
+        app(\\App\\Services\\NotificationService::class)->notify((string)$payment['supplier_id'], 'Seller membership activated', 'Your '.$plan['name'].' membership payment has been confirmed. You can manage your plan and billing from your seller dashboard.', 'supplier', route('supplier.subscription'));
     }
 
     public function handleRenewalEvent(array $event, SupabaseData $db): bool
