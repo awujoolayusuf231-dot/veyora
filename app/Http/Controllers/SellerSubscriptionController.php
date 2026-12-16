@@ -190,12 +190,15 @@ class SellerSubscriptionController extends Controller
             }
         }
 
+        $providerSummary = array_intersect_key($transactions, array_flip([
+            'id','status','reference','amount','currency','channel','paid_at','gateway_response','fees',
+        ]));
         $result = $db->adminRpc('confirm_seller_subscription_payment', [
             'p_reference'=>$reference,
             'p_customer_code'=>$customerCode,
             'p_subscription_code'=>$recurringCode,
             'p_email_token'=>$emailToken,
-            'p_provider_response'=>$transactions,
+            'p_provider_response'=>$providerSummary,
         ]);
         if (($result['success'] ?? false) !== true) throw new RuntimeException($result['message'] ?? 'Could not activate the seller subscription.');
     }
