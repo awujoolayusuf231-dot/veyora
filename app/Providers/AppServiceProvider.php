@@ -3,7 +3,10 @@
 namespace App\Providers;
 
 use App\Services\Paystack;
-use App\Services\Payments\PaymentGatewayInterface;\nuse App\Services\MarketCurrency;\nuse App\Services\ExchangeRateProvider;\nuse Illuminate\Support\Facades\View;
+use App\Services\Payments\PaymentGatewayInterface;
+use App\Services\MarketCurrency;
+use App\Services\ExchangeRateProvider;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use RuntimeException;
 
