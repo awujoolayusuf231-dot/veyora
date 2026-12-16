@@ -89,6 +89,12 @@ create policy "Sellers read own subscription payments"
 on public.seller_subscription_payments for select to authenticated
 using (supplier_id = auth.uid() or exists (select 1 from public.profiles p where p.id = auth.uid() and p.role = 'admin'));
 
+-- The Laravel server reads billing records with its service-role key. Do not expose
+-- Paystack email tokens or provider payloads through direct client table access.
+revoke all on table public.seller_subscriptions from anon, authenticated;
+revoke all on table public.seller_subscription_payments from anon, authenticated;
+revoke all on table public.seller_subscription_plans from anon, authenticated;
+
 -- Billing state is only changed by trusted server-side Paystack verification/webhooks.
 create or replace function public.confirm_seller_subscription_payment(
     p_reference text,
@@ -159,7 +165,7 @@ begin
         current_period_end = v_period_start + interval '1 month',
         grace_until = null,
         cancel_at_period_end = false,
-        auto_renew = coalesce(p_subscription_code, paystack_subscription_code) is not null,
+        auto_renew = coalesce(p_subscription_code, paystack_subscription_code) is not null and coalesce(p_email_token, paystack_email_token) is not null,
         paystack_customer_code = coalesce(p_customer_code, paystack_customer_code),
         paystack_subscription_code = coalesce(p_subscription_code, paystack_subscription_code),
         paystack_email_token = coalesce(p_email_token, paystack_email_token),
