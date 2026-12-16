@@ -234,6 +234,18 @@ class SellerSubscriptionController extends Controller
         return false;
     }
 
+    public function receipt(string $id, SupabaseData $db): View
+    {
+        $payments = $db->adminSelect('seller_subscription_payments', [
+            'select'=>'*','id'=>'eq.'.$id,'supplier_id'=>'eq.'.$this->supplierId(),'limit'=>1,
+        ]);
+        $payment = $payments[0] ?? null;
+        abort_unless($payment,404);
+        $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'name,code','id'=>'eq.'.$payment['plan_id'],'limit'=>1]);
+        $plan = $plans[0] ?? ['name'=>'Seller membership','code'=>''];
+        return view('supplier.subscription-receipt', compact('payment','plan'));
+    }
+
     public function cancel(Request $request, SupabaseData $db, Paystack $paystack): RedirectResponse
     {
         $id = $this->supplierId();
