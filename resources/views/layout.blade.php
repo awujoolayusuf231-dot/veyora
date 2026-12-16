@@ -18,7 +18,7 @@
 .mobile-logout-form .mobile-signin{display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:8px 11px;border:1px solid #cbd8ca;border-radius:999px;background:#e8eee6;color:#073b2b;font-size:10px;font-weight:900;white-space:nowrap}
 @media(max-width:767px){.mobile-header-actions{gap:10px;min-width:0}}
 </style>
-    @if(config('onesignal.app_id'))
+    @if(config('onesignal.app_id') && !in_array(request()->getHost(), ['localhost', '127.0.0.1', '::1'], true))
         <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer onerror="window.veyoraOneSignalLoadFailed=true"></script>
         <script>
             window.OneSignalDeferred = window.OneSignalDeferred || [];
@@ -56,7 +56,9 @@
         <a href="{{ route('home') }}" class="brand-link" aria-label="Veyora Market home"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a>
         <form action="{{ route('products.index') }}" method="GET" class="desktop-search"><span class="search-icon">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button>Search <span>↗</span></button></form>
         <div class="desktop-actions">
-            <a href="{{ route('notifications.index') }}" class="veyora-bell-link" aria-label="Open notification inbox" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>@if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? "99+" : $notificationUnread }}</b>@endif</a>
+            @if(session()->has('supabase.user.id'))
+                <a href="{{ route('notifications.index') }}" class="veyora-bell-link" aria-label="Open notification inbox" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>@if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? "99+" : $notificationUnread }}</b>@endif</a>
+            @endif
             <a href="{{ route('cart.index') }}" class="header-icon-link" aria-label="Shopping cart"><span class="header-icon">♧</span><span>Cart</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>
             @if(session()->has('supabase.user.id'))
                 <a href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}" class="account-link"><span class="account-avatar">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</span><span><small>Welcome back</small><strong>{{ Str::limit(session('supabase.profile.full_name') ?: 'My account', 18) }}</strong></span></a>
@@ -105,12 +107,14 @@
         @if(session()->has('supabase.user.id'))
             <a href="{{ route('notifications.index') }}"><span>♧</span> Notifications @if($notificationUnread > 0)<b class="mobile-drawer-count">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b>@endif</a>
             <a href="{{ route('account') }}"><span>◉</span> My account</a>
+            <a href="{{ route('account') }}#orders"><span>▤</span> My orders</a>
             @if($role==='supplier')<a href="{{ route('supplier.dashboard') }}"><span>▦</span> Seller workspace</a>@endif
             @if($role==='admin')<a href="{{ route('admin.dashboard') }}"><span>▦</span> Admin dashboard</a>@endif
         @else
             <a href="{{ route('login') }}"><span>↗</span> Sign in</a>
             <a href="{{ route('register') }}"><span>＋</span> Create account</a>
         @endif
+        <a href="{{ route('cart.index') }}"><span>♧</span> Shopping bag</a>
         @if(!in_array($role,['supplier','admin']))<a href="{{ route('seller.application') }}"><span>◇</span> Sell on Veyora</a>@endif
         <a href="https://wa.me/{{ config('marketplace.whatsapp') }}" target="_blank" rel="noopener"><span>?</span> Help & support</a>
     </nav>

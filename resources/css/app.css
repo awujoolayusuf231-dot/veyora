@@ -467,3 +467,4 @@
 
 body.veyora-drawer-open{overflow:hidden!important;touch-action:none}
 @media(max-width:767px){.mobile-drawer{overscroll-behavior:contain}.mobile-drawer-nav a:focus-visible,.mobile-menu-trigger:focus-visible,.mobile-drawer-close:focus-visible{outline:3px solid #d9a63e;outline-offset:3px}.mobile-drawer-backdrop{touch-action:none}}
+@media(min-width:768px) and (max-width:900px){.desktop-header-main{gap:14px;padding-left:20px;padding-right:20px}.brand-link{width:140px;flex-basis:140px}.desktop-actions{gap:10px}.account-link>span:last-child{display:none}.desktop-search{min-width:180px}}
