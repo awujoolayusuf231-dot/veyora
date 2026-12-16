@@ -11,6 +11,7 @@ use App\Http\Controllers\AccountController;
 use App\Http\Controllers\SupplierOrderController;
 use App\Http\Controllers\SellerSubscriptionController;
 use App\Http\Controllers\SellerApplicationController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\AdminSellerApplicationController;
 use Illuminate\Support\Facades\Route;
 Route::post('/market', [MarketController::class, 'update'])->middleware('throttle:20,1')->name('market.update');
@@ -33,6 +34,11 @@ Route::middleware('supabase.guest')->group(function(){
 Route::middleware('supabase.auth')->group(function(){
  Route::post('/logout',[AuthController::class,'logout'])->name('logout');
  Route::get('/account',[AccountController::class,'index'])->name('account');
+ Route::get('/notifications',[NotificationController::class,'index'])->name('notifications.index');
+ Route::post('/notifications/preferences',[NotificationController::class,'updatePreferences'])->name('notifications.preferences');
+ Route::post('/notifications/push-permission',[NotificationController::class,'confirmPushPermission'])->name('notifications.push-permission');
+ Route::post('/notifications/{id}/read',[NotificationController::class,'markRead'])->whereUuid('id')->name('notifications.read');
+ Route::post('/notifications/read-all',[NotificationController::class,'markAllRead'])->name('notifications.read-all');
  Route::get('/seller/apply',[SellerApplicationController::class,'show'])->name('seller.application');
  Route::post('/seller/apply',[SellerApplicationController::class,'submit'])->middleware('throttle:5,1')->name('seller.application.submit');
  Route::get('/checkout',[StoreController::class,'checkout'])->name('checkout');
