@@ -9,9 +9,13 @@
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216b"><link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=20261216b">
-    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}?v=20261216b">
+    <meta name="apple-mobile-web-app-title" content="Veyora">
+    <link rel="manifest" href="{{ asset('manifest.webmanifest') }}?v=20261216c">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216c">
+    <link rel="icon" type="image/png" sizes="32x32" href="{{ asset('favicon-32x32.png') }}?v=20261216c">
+    <link rel="icon" type="image/png" sizes="16x16" href="{{ asset('favicon-16x16.png') }}?v=20261216c">
+    <link rel="shortcut icon" type="image/x-icon" href="{{ asset('favicon.ico') }}?v=20261216c">
+    <link rel="apple-touch-icon" sizes="180x180" href="{{ asset('apple-touch-icon.png') }}?v=20261216c">
     @vite(['resources/css/app.css','resources/js/app.js'])
     <style>
 .mobile-logout-form{display:inline-flex!important;align-items:center;margin:0}

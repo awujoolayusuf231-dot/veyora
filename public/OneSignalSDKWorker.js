@@ -1,7 +1,18 @@
 importScripts('https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.sw.js');
 
-const CACHE_NAME = 'veyora-shell-v1';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/images/veyora-pwa-icon.svg'];
+const CACHE_NAME = 'veyora-shell-v2';
+const APP_SHELL = [
+  '/',
+  '/manifest.webmanifest?v=20261216c',
+  '/favicon.svg?v=20261216c',
+  '/favicon.ico?v=20261216c',
+  '/favicon-16x16.png?v=20261216c',
+  '/favicon-32x32.png?v=20261216c',
+  '/apple-touch-icon.png?v=20261216c',
+  '/images/veyora-app-icon-192.png?v=20261216c',
+  '/images/veyora-app-icon-512.png?v=20261216c',
+  '/images/veyora-app-icon-maskable-512.png?v=20261216c'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)).then(() => self.skipWaiting()));
