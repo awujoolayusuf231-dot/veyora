@@ -74,7 +74,7 @@ class AdminController extends Controller
             // Paystack plan amounts are immutable. A changed price creates a new provider plan at the next checkout.
             if ($amountChanged) $update['paystack_plan_code'] = null;
             $db->adminUpdate('seller_subscription_plans', ['id'=>'eq.'.$id], $update);
-            return back()->with('status','Subscription plan updated. Existing paid subscription periods are unchanged; the new price applies to new purchases and renewals after the Paystack plan is recreated.');
+            return back()->with('status','Subscription plan updated. Existing subscribers keep their current Paystack plan and renewal price. The new price applies to new subscriptions; migrate existing subscribers separately if you want to change their renewal price.');
         } catch (RuntimeException $e) { return back()->withErrors(['subscriptions'=>$e->getMessage()]); }
     }
 
