@@ -7,6 +7,7 @@ use App\Services\CurrencyRates;
 use App\Services\Payments\PaymentGatewayInterface;
 use App\Services\SupabaseData;
 use App\Services\ShippingQuote;
+use App\Services\CheckoutOrderMatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
@@ -334,7 +335,7 @@ class StoreController extends Controller
                         'order'=>'created_at.desc',
                         'limit'=>30,
                     ]);
-                    $matcher = app(\\App\\Services\\CheckoutOrderMatcher::class);
+                    $matcher = app(CheckoutOrderMatcher::class);
                     foreach ($pendingOrders as $candidate) {
                         $candidateItems = $db->adminSelect('order_items', [
                             'select'=>'product_id,supplier_variant_id,quantity',
