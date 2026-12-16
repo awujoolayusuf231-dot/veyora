@@ -10,6 +10,8 @@ use App\Http\Controllers\AdminSourcingController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\SupplierOrderController;
 use App\Http\Controllers\SellerSubscriptionController;
+use App\Http\Controllers\SellerApplicationController;
+use App\Http\Controllers\AdminSellerApplicationController;
 use Illuminate\Support\Facades\Route;
 Route::post('/market', [MarketController::class, 'update'])->middleware('throttle:20,1')->name('market.update');
 Route::get('/', [StoreController::class,'index'])->name('home');
@@ -31,6 +33,8 @@ Route::middleware('supabase.guest')->group(function(){
 Route::middleware('supabase.auth')->group(function(){
  Route::post('/logout',[AuthController::class,'logout'])->name('logout');
  Route::get('/account',[AccountController::class,'index'])->name('account');
+ Route::get('/seller/apply',[SellerApplicationController::class,'show'])->name('seller.application');
+ Route::post('/seller/apply',[SellerApplicationController::class,'submit'])->middleware('throttle:5,1')->name('seller.application.submit');
  Route::get('/checkout',[StoreController::class,'checkout'])->name('checkout');
  Route::post('/checkout/shipping-quote',[StoreController::class,'quoteShipping'])->name('checkout.shipping-quote');
  Route::post('/checkout',[StoreController::class,'placeOrder'])->name('checkout.place');
@@ -62,7 +66,7 @@ Route::middleware('supabase.auth:admin')->prefix('admin')->name('admin.')->group
  Route::get('/suppliers',[AdminController::class,'suppliers'])->name('suppliers');
  Route::get('/subscription-plans',[AdminController::class,'subscriptionPlans'])->name('subscription-plans');
  Route::patch('/subscription-plans/{id}',[AdminController::class,'updateSubscriptionPlan'])->name('subscription-plans.update');
- Route::patch('/suppliers/{id}',[AdminController::class,'updateSupplier'])->name('suppliers.update');
+ Route::patch('/suppliers/{id}',[AdminSellerApplicationController::class,'review'])->name('suppliers.update');
  Route::get('/suppliers/{id}/documents/{type}',[SupplierProfileController::class,'verificationDocument'])->name('suppliers.documents');
  Route::get('/orders',[AdminController::class,'orders'])->name('orders');
  Route::get('/inventory-issues',[AdminController::class,'inventoryIssues'])->name('inventory-issues');
