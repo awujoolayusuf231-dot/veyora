@@ -22,6 +22,7 @@
     </div>
     <form method="POST" action="{{ route('notifications.preferences') }}" id="veyora-notification-preferences" data-email-linked="{{ !empty($preferences['email_enabled']) ? 'true' : 'false' }}" class="nc-preferences-form">
         @csrf
+        <input type="hidden" name="push_permission_confirmed" id="veyora-push-permission-confirmed" value="0">
         <label class="nc-setting-row">
             <span class="nc-setting-symbol">✉</span>
             <span class="nc-setting-copy"><strong>Email notifications</strong><small>Order, payment and account updates sent to {{ session('supabase.user.email') }}.</small></span>
@@ -95,6 +96,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const emailInput = form?.querySelector('input[name="email_enabled"]');
     const pushInput = form?.querySelector('input[name="push_enabled"]');
+    const pushPermissionConfirmed = form?.querySelector('input[name="push_permission_confirmed"]');
     const email = emailButton?.dataset.email || '';
 
     const say = (node, message) => { if (node) node.textContent = message; };
@@ -105,14 +107,6 @@ document.addEventListener('DOMContentLoaded', () => {
             await new Promise(resolve => window.setTimeout(resolve, 100));
         }
         throw new Error('Veyora notifications are still loading. Refresh the page and try again.');
-    };
-    const savePushPermission = async () => {
-        const response = await fetch(@json(route('notifications.push-permission')), {
-            method:'POST', credentials:'same-origin',
-            headers:{'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf},
-            body:JSON.stringify({granted:true})
-        });
-        if (!response.ok) throw new Error('Browser permission could not be saved. Please refresh and try again.');
     };
     const savePreferences = () => {
         if (form?.requestSubmit) form.requestSubmit();
@@ -131,7 +125,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (Notification.permission !== 'granted') throw new Error('Browser permission was not granted. You can try again when ready.');
             await OneSignal.User.PushSubscription.optIn();
             if (OneSignal.User.PushSubscription.optedIn !== true) throw new Error('The browser allowed notifications, but the Veyora push subscription is not active yet. Try again.');
-            await savePushPermission();
+            if (pushPermissionConfirmed) pushPermissionConfirmed.value = '1';
             if (pushInput) pushInput.checked = true;
             say(pushStatus, 'Browser permission is enabled and this device is subscribed. Saving your Veyora preferences…');
             savePreferences();
@@ -175,7 +169,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (Notification.permission !== 'granted') throw new Error('Enable browser permission using the “Enable browser alerts” button before saving push notifications.');
                 await OneSignal.User.PushSubscription.optIn();
                 if (OneSignal.User.PushSubscription.optedIn !== true) throw new Error('This device is not subscribed to Veyora browser alerts yet.');
-                await savePushPermission();
+                if (pushPermissionConfirmed) pushPermissionConfirmed.value = '1';
             }
             form.dataset.submitting = 'true';
             HTMLFormElement.prototype.submit.call(form);
