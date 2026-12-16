@@ -52,7 +52,7 @@
 .veyora-notification-tools button[hidden]{display:none}
 .veyora-notification-tools button:disabled{opacity:.7}
 @media(max-width:767px){
-  html,body{max-width:100%;overflow-x:hidden}
+  html,body{max-width:100%;overflow-x:hidden;overflow-x:clip}
   .page-shell{width:100%;padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-bottom:calc(88px + env(safe-area-inset-bottom))}
   input,select,textarea,button{max-width:100%}
   .auth-layout,.auth-panel,.auth-story{min-width:0;width:100%}
@@ -468,3 +468,17 @@
 body.veyora-drawer-open{overflow:hidden!important;touch-action:none}
 @media(max-width:767px){.mobile-drawer{overscroll-behavior:contain}.mobile-drawer-nav a:focus-visible,.mobile-menu-trigger:focus-visible,.mobile-drawer-close:focus-visible{outline:3px solid #d9a63e;outline-offset:3px}.mobile-drawer-backdrop{touch-action:none}}
 @media(min-width:768px) and (max-width:900px){.desktop-header-main{gap:14px;padding-left:20px;padding-right:20px}.brand-link{width:140px;flex-basis:140px}.desktop-actions{gap:10px}.account-link>span:last-child{display:none}.desktop-search{min-width:180px}}
+
+@media(min-width:768px){
+  .announcement-bar{position:sticky;top:0;z-index:41}
+  .desktop-header{position:sticky;top:33px;z-index:40}
+}
+@media(min-width:1351px){
+  .desktop-nav-right form{padding-left:22px;border-left:1px solid var(--line)}
+}
+@media(min-width:768px) and (max-width:1350px){
+  .desktop-nav-row{display:grid;height:auto;min-height:43px;grid-template-columns:minmax(0,1fr);align-items:stretch;justify-content:initial;padding-top:7px;padding-bottom:7px}
+  .desktop-nav{height:auto;min-height:32px;flex-wrap:wrap;gap:10px 24px}
+  .desktop-nav-right{flex-wrap:wrap;justify-content:flex-start;gap:12px 20px;margin-top:7px;padding-top:10px;border-top:1px solid var(--line)}
+  .desktop-nav-right form{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+}
