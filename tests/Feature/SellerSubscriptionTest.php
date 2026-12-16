@@ -70,6 +70,39 @@ class SellerSubscriptionTest extends TestCase
         $response->assertSessionHas('status');
     }
 
+    public function test_recurring_webhook_audit_redacts_reusable_authorization_details(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('adminSelect')->once()->andReturn([[
+            'id'=>'subscription-1','amount_ngn'=>5000,'current_period_end'=>null,
+        ]]);
+        $db->shouldReceive('adminRpc')->once()->withArgs(function($function,$payload): bool {
+            $safe = $payload['p_provider_response'] ?? [];
+            return $function === 'confirm_seller_subscription_renewal'
+                && ($safe['reference'] ?? '') === 'renewal-ref-1'
+                && ($safe['subscription_code'] ?? '') === 'SUB_test'
+                && !array_key_exists('authorization', $safe)
+                && !array_key_exists('customer', $safe)
+                && !array_key_exists('metadata', $safe);
+        })->andReturn(['success'=>true]);
+
+        $handled = app(\\App\\Http\\Controllers\\SellerSubscriptionController::class)->handleRenewalEvent([
+            'event'=>'charge.success',
+            'data'=>[
+                'reference'=>'renewal-ref-1',
+                'amount'=>500000,
+                'currency'=>'NGN',
+                'status'=>'success',
+                'subscription'=>['subscription_code'=>'SUB_test','email_token'=>'private-token'],
+                'authorization'=>['authorization_code'=>'AUTH_reusable_secret'],
+                'customer'=>['customer_code'=>'CUS_test'],
+                'metadata'=>['supplier_id'=>'seller-1'],
+            ],
+        ], $db);
+
+        self::assertTrue($handled);
+    }
+
     private function sellerSession(): array
     {
         return ['supabase'=>[
