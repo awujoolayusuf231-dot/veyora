@@ -243,7 +243,12 @@ begin
         (subscription_id,supplier_id,plan_id,paystack_reference,amount_ngn,status,payment_kind,paid_at,provider_response)
     values
         (v_subscription.id,v_subscription.supplier_id,v_subscription.plan_id,p_reference,p_amount_ngn,'success','renewal',v_now,coalesce(p_provider_response,'{}'::jsonb))
-    on conflict (paystack_reference) do nothing;
+    on conflict (paystack_reference) do update
+        set status='success',
+            paid_at=excluded.paid_at,
+            amount_ngn=excluded.amount_ngn,
+            provider_response=excluded.provider_response,
+            updated_at=now();
 
     update public.seller_subscriptions
     set status='active',
