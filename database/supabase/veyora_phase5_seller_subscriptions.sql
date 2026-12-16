@@ -195,8 +195,8 @@ begin
     where id=v_payment.id;
 
     update public.seller_subscriptions
-    set status=case when current_period_end is not null and current_period_end > now() then 'active' else 'past_due' end,
-        grace_until=case when current_period_end is not null and current_period_end > now() then null else now() + interval '5 days' end,
+    set status=case when current_period_end is not null and current_period_end > now() then 'active' else 'expired' end,
+        grace_until=null,
         last_payment_status='failed', updated_at=now()
     where id=v_payment.subscription_id;
 
@@ -290,7 +290,7 @@ begin
 
     update public.seller_subscriptions
     set status=case when current_period_end is not null and current_period_end > now() then 'active' else 'past_due' end,
-        grace_until=case when current_period_end is not null and current_period_end > now() then null else now() + interval '5 days' end,
+        grace_until=greatest(coalesce(current_period_end,now()),now()) + interval '5 days',
         last_payment_status='failed',
         updated_at=now()
     where id=v_subscription.id;
