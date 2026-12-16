@@ -7,6 +7,7 @@ use App\Services\CurrencyRates;
 use App\Services\Payments\PaymentGatewayInterface;
 use App\Services\SupabaseData;
 use App\Services\ShippingQuote;
+use App\Services\CheckoutOrderMatcher;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Support\Facades\Cache;
@@ -265,7 +266,9 @@ class StoreController extends Controller
                 'options'=>$options,
                 'expires_at'=>now()->addMinutes(15)->timestamp,
                 'quoted_at'=>now()->toIso8601String(),
-                'checkout_token'=>(string) Str::uuid(),
+                'checkout_token'=>Str::isUuid((string) session('checkout.checkout_token'))
+                    ? (string) session('checkout.checkout_token')
+                    : (string) Str::uuid(),
             ];
             session(['checkout.shipping_quote'=>$quote,'checkout.shipping_details'=>$details,'checkout.checkout_token'=>$quote['checkout_token']]);
             return redirect()->route('checkout')->with('status','Shipping options calculated. Choose your preferred delivery method below.');
@@ -309,13 +312,41 @@ class StoreController extends Controller
         }
 
         try {
-            return Cache::lock('veyora:checkout:'.$token, 45)->block(12, function () use ($db, $session, $cart, $data, $shippingOption, $token) {
+            // Serialize checkout attempts per customer, not only per quote token.
+            // A recalculated quote or restored cart must still find the same unpaid order.
+            $customerLock = 'veyora:checkout:user:'.(string)$session['user']['id'];
+            return Cache::lock($customerLock, 45)->block(12, function () use ($db, $session, $cart, $data, $shippingOption, $token) {
                 $found = $db->adminSelect('orders', [
                     'select'=>'id,order_number,total,payment_status,payment_reference,payment_authorization_url,customer_id',
                     'checkout_token'=>'eq.'.$token,'limit'=>1,
                 ]);
                 $order = $found[0] ?? null;
                 if ($order && (string)($order['customer_id'] ?? '') !== (string)$session['user']['id']) abort(403);
+
+                // A new shipping quote gets a new token after the customer returns from
+                // Paystack or restores the same unpaid cart. Match the existing pending
+                // order by exact products/variants/quantities and delivery destination.
+                if (!$order) {
+                    $pendingOrders = $db->adminSelect('orders', [
+                        'select'=>'id,order_number,total,payment_status,payment_reference,payment_authorization_url,customer_id,status,shipping_name,shipping_phone,shipping_address,shipping_city,shipping_state,shipping_country,shipping_country_code,shipping_postal_code',
+                        'customer_id'=>'eq.'.$session['user']['id'],
+                        'payment_status'=>'eq.pending',
+                        'status'=>'eq.pending',
+                        'order'=>'created_at.desc',
+                        'limit'=>30,
+                    ]);
+                    $matcher = app(CheckoutOrderMatcher::class);
+                    foreach ($pendingOrders as $candidate) {
+                        $candidateItems = $db->adminSelect('order_items', [
+                            'select'=>'product_id,supplier_variant_id,quantity',
+                            'order_id'=>'eq.'.$candidate['id'],
+                        ]);
+                        if ($matcher->matches($candidate, $candidateItems, $cart, $data)) {
+                            $order = $candidate;
+                            break;
+                        }
+                    }
+                }
 
                 if ($order && ($order['payment_status'] ?? '') === 'paid') {
                     session()->forget(['cart','checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);

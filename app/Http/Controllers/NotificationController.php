@@ -52,11 +52,14 @@ class NotificationController extends Controller
         ], $success ? 200 : 503);
     }
 
-    public function confirmPushPermission(Request $request): RedirectResponse
+    public function confirmPushPermission(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate(['granted'=>'required|boolean']);
-        $request->session()->put('veyora_push_permission',$request->boolean('granted'));
-        return back();
+        $granted = $request->boolean('granted');
+        $request->session()->put('veyora_push_permission', $granted);
+        return $request->expectsJson()
+            ? response()->json(['saved'=>true,'granted'=>$granted])
+            : back();
     }
 
     public function markRead(string $id,SupabaseData $db): RedirectResponse
