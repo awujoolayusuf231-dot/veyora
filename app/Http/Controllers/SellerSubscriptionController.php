@@ -22,8 +22,8 @@ class SellerSubscriptionController extends Controller
         $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>10]);
         foreach ($subscriptions as $subscription) {
             $expiry = !empty($subscription['grace_until'])
-                ? \\Illuminate\\Support\\Carbon::parse($subscription['grace_until'])
-                : (!empty($subscription['current_period_end']) ? \\Illuminate\\Support\\Carbon::parse($subscription['current_period_end']) : null);
+                ? \Illuminate\Support\Carbon::parse($subscription['grace_until'])
+                : (!empty($subscription['current_period_end']) ? \Illuminate\Support\Carbon::parse($subscription['current_period_end']) : null);
             // Keep Paystack renewal enabled until its remote subscription is actually disabled.
             if (in_array($subscription['status'] ?? '', ['active','past_due'], true)
                 && empty($subscription['auto_renew']) && $expiry && now()->greaterThan($expiry)) {
@@ -31,7 +31,7 @@ class SellerSubscriptionController extends Controller
             }
             if (($subscription['status'] ?? '') === 'past_due'
                 && !empty($subscription['grace_until'])
-                && now()->greaterThan(\\Illuminate\\Support\\Carbon::parse($subscription['grace_until']))) {
+                && now()->greaterThan(\Illuminate\Support\Carbon::parse($subscription['grace_until']))) {
                 $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','updated_at'=>now()->toIso8601String()]);
             }
         }
@@ -39,7 +39,7 @@ class SellerSubscriptionController extends Controller
         $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>20]);
         $profile = $db->select('supplier_profiles', ['select'=>'verification_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
         $verificationStatus = $profile[0]['verification_status'] ?? 'pending';
-        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \\Illuminate\\Support\\Carbon::parse($s['grace_until'])->isFuture()) || !empty($s['auto_renew'])));
+        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \Illuminate\Support\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \Illuminate\Support\Carbon::parse($s['grace_until'])->isFuture()) || !empty($s['auto_renew'])));
         return view('supplier.subscription', compact('plans','subscriptions','payments','current','verificationStatus'));
     }
 
@@ -324,7 +324,7 @@ class SellerSubscriptionController extends Controller
                 $paystack->disableSubscription((string)$subscription['paystack_subscription_code'],(string)$subscription['paystack_email_token']);
             }
             $periodStillPaid = !empty($subscription['current_period_end'])
-                && \\Illuminate\\Support\\Carbon::parse($subscription['current_period_end'])->isFuture();
+                && \Illuminate\Support\Carbon::parse($subscription['current_period_end'])->isFuture();
             $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], [
                 'auto_renew'=>false,
                 'cancel_at_period_end'=>$periodStillPaid,
