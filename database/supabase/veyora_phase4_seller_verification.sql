@@ -66,7 +66,7 @@ begin
     end if;
     return new;
 end;
-$;
+$$;
 
 drop trigger if exists guard_supplier_verification_fields on public.supplier_profiles;
 create trigger guard_supplier_verification_fields
