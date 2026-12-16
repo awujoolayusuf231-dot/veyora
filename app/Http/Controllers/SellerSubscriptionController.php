@@ -205,15 +205,34 @@ class SellerSubscriptionController extends Controller
         $name = (string)($event['event'] ?? '');
         $data = $event['data'] ?? [];
         $subscriptionCode = (string)(data_get($data,'subscription.subscription_code') ?? data_get($data,'subscription_code') ?? '');
-        if ($subscriptionCode === '' || (string)($data['reference'] ?? '') === '') return false;
+        if ($subscriptionCode === '') return false;
 
-        $rows = $db->adminSelect('seller_subscriptions', ['select'=>'id,amount_ngn','paystack_subscription_code'=>'eq.'.$subscriptionCode,'limit'=>1]);
+        $rows = $db->adminSelect('seller_subscriptions', ['select'=>'id,amount_ngn,current_period_end','paystack_subscription_code'=>'eq.'.$subscriptionCode,'limit'=>1]);
         $subscription = $rows[0] ?? null;
         if (!$subscription) return false;
 
+        if ($name === 'subscription.not_renew') {
+            $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], [
+                'auto_renew'=>false,'cancel_at_period_end'=>true,'updated_at'=>now()->toIso8601String(),
+            ]);
+            return true;
+        }
+        if ($name === 'subscription.disable') {
+            $stillPaid = !empty($subscription['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($subscription['current_period_end'])->isFuture();
+            $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], [
+                'auto_renew'=>false,'cancel_at_period_end'=>false,
+                'status'=>$stillPaid ? 'active' : 'cancelled',
+                'updated_at'=>now()->toIso8601String(),
+            ]);
+            return true;
+        }
+
         $reference = (string)($data['reference'] ?? '');
+        if ($reference === '') return false;
         $response = $data;
-        if ($name === 'invoice.payment_success' || $name === 'charge.success') {
+        if ($name === 'invoice.update' && !in_array(strtolower((string)($data['status'] ?? '')), ['success','paid'], true)) return true;
+
+        if (in_array($name, ['invoice.update','charge.success'], true)) {
             $amount = ((int)($data['amount'] ?? 0))/100;
             $result = $db->adminRpc('confirm_seller_subscription_renewal', [
                 'p_subscription_code'=>$subscriptionCode,
@@ -226,7 +245,7 @@ class SellerSubscriptionController extends Controller
         if ($name === 'invoice.payment_failed') {
             $result = $db->adminRpc('fail_seller_subscription_renewal', [
                 'p_subscription_code'=>$subscriptionCode,
-                'p_reference'=>$reference ?: null,
+                'p_reference'=>$reference,
                 'p_provider_response'=>$response,
             ]);
             return ($result['success'] ?? false) === true;
