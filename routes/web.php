@@ -1,6 +1,7 @@
 <?php
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\StoreController;
+use App\Http\Controllers\MarketController;
 use App\Http\Controllers\SupplierProductController;
 use App\Http\Controllers\PaystackController;
 use App\Http\Controllers\SupplierProfileController;
