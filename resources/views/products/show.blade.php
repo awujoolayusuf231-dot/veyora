@@ -23,7 +23,9 @@
         <a href="{{ route('products.index') }}" class="text-sm font-bold text-emerald-800">← Back to shop</a>
         <p class="mt-5 text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">Marketplace product</p>
         <h1 class="mt-3 text-2xl font-black tracking-tight sm:text-4xl">{{ $product['name'] }}</h1>
-        <p class="mt-4 text-2xl font-black sm:mt-5 sm:text-3xl">{{ $product['currency'] ?? 'NGN' }} {{ number_format((float)$product['price'],2) }}</p>
+        @php($displayPrice = ($veyoraDisplayPrice)((float)$product['price'], (string)($product['currency'] ?? 'NGN')))
+        <p class="mt-4 text-2xl font-black sm:mt-5 sm:text-3xl">{{ $displayPrice['symbol'] }}{{ number_format($displayPrice['amount'],2) }}</p>
+        @if($displayPrice['converted'])<p class="mt-1 text-xs text-slate-500">Approximate display conversion. Checkout and payment remain in NGN for eligible Nigerian orders.</p>@endif
         <p class="mt-5 leading-7 text-slate-600">{{ $product['description'] ?: 'Product details will be provided by the seller.' }}</p>
         <div class="mt-6 grid gap-3 rounded-2xl bg-white p-4 text-sm sm:grid-cols-2"><div><span class="block text-xs font-bold uppercase tracking-wide text-slate-400">Ships from</span><b class="mt-1 block">{{ $product['origin_country'] ?? 'Supplier location pending' }}</b></div><div><span class="block text-xs font-bold uppercase tracking-wide text-slate-400">Delivery information</span><b class="mt-1 block">{{ $product['shipping_info'] ?? 'Confirm delivery estimate at checkout' }}</b></div></div>
         <p class="mt-5 text-sm font-semibold {{ $product['stock_quantity']>0?'text-emerald-700':'text-red-600' }}">{{ $product['stock_quantity']>0 ? $product['stock_quantity'].' available' : 'Currently unavailable' }}</p>
