@@ -303,7 +303,7 @@ class SellerSubscriptionController extends Controller
                 'p_provider_response'=>$response,
             ]);
             if (($result['success'] ?? false) === true) {
-                app(\App\Services\NotificationService::class)->notify((string)$subscription['supplier_id'], 'Seller membership renewed', 'Your recurring Veyora seller membership payment has been confirmed.', 'supplier', route('supplier.subscription'), 'seller-renewal:'.$subscription['id'].':'.$reference);
+                if (!empty($subscription['supplier_id'])) app(\App\Services\NotificationService::class)->notify((string)$subscription['supplier_id'], 'Seller membership renewed', 'Your recurring Veyora seller membership payment has been confirmed.', 'supplier', route('supplier.subscription'), 'seller-renewal:'.$subscription['id'].':'.$reference);
                 return true;
             }
             return false;
@@ -315,7 +315,7 @@ class SellerSubscriptionController extends Controller
                 'p_provider_response'=>$response,
             ]);
             if (($result['success'] ?? false) === true) {
-                app(\App\Services\NotificationService::class)->notify((string)$subscription['supplier_id'], 'Seller membership payment needs attention', 'We could not confirm your latest recurring membership payment. Please review your billing page.', 'supplier', route('supplier.subscription'), 'seller-renewal-failed:'.$subscription['id'].':'.$reference);
+                if (!empty($subscription['supplier_id'])) app(\App\Services\NotificationService::class)->notify((string)$subscription['supplier_id'], 'Seller membership payment needs attention', 'We could not confirm your latest recurring membership payment. Please review your billing page.', 'supplier', route('supplier.subscription'), 'seller-renewal-failed:'.$subscription['id'].':'.$reference);
                 return true;
             }
             return false;
