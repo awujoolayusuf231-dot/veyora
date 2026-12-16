@@ -1,42 +1,26 @@
 @extends('layout')
 @section('title','Notifications — Veyora Market')
 @section('content')
-<section class="workspace-hero">
-    <div><p class="eyebrow">YOUR VEYORA / NOTIFICATION CENTRE</p><h1>Your updates,<br><em>all in one place.</em></h1><p>Order progress, payment confirmations and important account activity. Choose how you want to receive alerts.</p></div>
-    <a href="{{ session('supabase.profile.role')==='supplier' ? route('supplier.dashboard') : (session('supabase.profile.role')==='admin' ? route('admin.dashboard') : route('account')) }}" class="button-primary">Back to my workspace ↗</a>
-</section>
-<section class="notification-settings-grid">
-    <article class="notification-settings-card">
-        <p class="eyebrow">PREFERENCES</p><h2>How should we reach you?</h2>
-        <p class="notification-help">Your in-app inbox is always available. Email and browser alerts can be managed independently.</p>
-        <form method="POST" action="{{ route('notifications.preferences') }}" id="veyora-notification-preferences" data-email-linked="{{ !empty($preferences['email_enabled']) ? 'true' : 'false' }}">@csrf
-            <label class="notification-toggle"><span><strong>Email notifications</strong><small>Order, payment, fulfilment and account updates sent to {{ session('supabase.user.email') }}.</small></span><input type="checkbox" name="email_enabled" value="1" @checked($preferences['email_enabled'] ?? false)></label>
-            <label class="notification-toggle"><span><strong>Browser push notifications</strong><small>Alerts on this browser after you grant permission.</small></span><input type="checkbox" name="push_enabled" value="1" @checked($preferences['push_enabled'] ?? false)></label>
-            <label class="notification-toggle"><span><strong>Product news and offers</strong><small>Optional marketplace announcements and promotional emails.</small></span><input type="checkbox" name="marketing_email_enabled" value="1" @checked($preferences['marketing_email_enabled'] ?? false)></label>
-            <p class="notification-help">Promotional messages are optional. Essential transaction updates remain in your account inbox.</p>
-            <button class="button-primary" type="submit">Save preferences <span>↗</span></button>
-        </form>
-        <div class="notification-browser-status" id="veyora-push-status" role="status" aria-live="polite"></div>
-        <div class="notification-actions">
-            <button class="notification-secondary" type="button" id="veyora-push-enable">Enable browser alerts</button>
-            <button class="notification-secondary" type="button" id="veyora-email-enable" data-email="{{ session('supabase.user.email') }}">Confirm email subscription</button>
-        </div>
-    </article>
-    <article class="notification-settings-card">
-        <div class="notification-history-heading"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>Your notifications</h2><p class="notification-help">{{ count($notifications) }} recent updates</p></div><form method="POST" action="{{ route('notifications.read-all') }}">@csrf<button class="notification-text-button" type="submit">Mark all as read</button></form></div>
-        @forelse($notifications as $notification)
-            <div class="notification-item {{ $notification['is_read'] ? 'is-read' : 'is-unread' }}">
-                <span class="notification-item-mark" aria-hidden="true">{{ $notification['is_read'] ? '✓' : '•' }}</span>
-                <div><strong>{{ $notification['title'] }}</strong><p>{{ $notification['message'] }}</p><small>{{ \Illuminate\Support\Carbon::parse($notification['created_at'])->diffForHumans() }}</small>
-                    <div class="notification-item-actions">
-                        @if(!empty($notification['action_url']))<a href="{{ $notification['action_url'] }}">View details ↗</a>@endif
-                        @unless($notification['is_read'])<form method="POST" action="{{ route('notifications.read',$notification['id']) }}">@csrf<button type="submit">Mark as read</button></form>@endunless
-                    </div>
-                </div>
-            </div>
-        @empty
-            <div class="notification-empty"><span>✳</span><h3>You're all caught up.</h3><p>When something needs your attention, it will appear here.</p></div>
-        @endforelse
-    </article>
-</section>
+<section class="notification-page-hero"><div><p class="eyebrow">YOUR VEYORA / NOTIFICATION CENTRE</p><h1>Stay in the loop.<br><em>Every update, in one place.</em></h1><p>Order confirmations, payment updates, delivery progress and important account activity.</p></div><div class="notification-hero-actions"><span class="notification-count-pill">{{ count($notifications) }} recent updates</span><a href="{{ session('supabase.profile.role')==='supplier' ? route('supplier.dashboard') : (session('supabase.profile.role')==='admin' ? route('admin.dashboard') : route('account')) }}" class="button-primary">My workspace ↗</a></div></section>
+@if(session('status'))<div class="notification-inline-success" role="status">{{ session('status') }}</div>@endif
+<section class="notification-layout">
+<article class="notification-panel notification-preferences-panel">
+<div class="notification-panel-heading"><span class="notification-panel-icon">⚙</span><div><p class="eyebrow">YOUR SETTINGS</p><h2>How we reach you</h2></div></div>
+<p class="notification-help">Your Veyora inbox is always available. Email and browser alerts are optional and can be managed separately.</p>
+<form method="POST" action="{{ route('notifications.preferences') }}" id="veyora-notification-preferences" data-email-linked="{{ !empty($preferences['email_enabled']) ? 'true' : 'false' }}">@csrf
+<label class="notification-toggle"><span><strong>Email updates</strong><small>Important order and account messages sent to {{ session('supabase.user.email') }}.</small></span><input type="checkbox" name="email_enabled" value="1" @checked($preferences['email_enabled'] ?? false)></label>
+<label class="notification-toggle"><span><strong>Browser notifications</strong><small>Real-time alerts on this device after permission is granted.</small></span><input type="checkbox" name="push_enabled" value="1" @checked($preferences['push_enabled'] ?? false)></label>
+<label class="notification-toggle"><span><strong>Product news and offers</strong><small>Optional marketplace news and promotional emails.</small></span><input type="checkbox" name="marketing_email_enabled" value="1" @checked($preferences['marketing_email_enabled'] ?? false)></label>
+<p class="notification-help">Essential transactional updates stay in your Veyora inbox even when optional channels are off.</p><button class="button-primary" type="submit">Save preferences <span>↗</span></button></form>
+<div class="notification-browser-status" id="veyora-push-status" role="status" aria-live="polite"></div>
+<div class="notification-actions"><button class="notification-secondary" type="button" id="veyora-push-enable">Enable browser alerts</button><button class="notification-secondary" type="button" id="veyora-email-enable" data-email="{{ session('supabase.user.email') }}">Connect email</button></div>
+<div class="notification-test-box"><div><strong>Test your notifications</strong><small>Send a test alert to your inbox and enabled delivery channels.</small></div><button type="button" id="veyora-test-notification" data-url="{{ route('notifications.test') }}">Send test</button></div><p class="notification-test-result" id="veyora-test-result" role="status" aria-live="polite"></p>
+</article>
+<article class="notification-panel notification-inbox-panel">
+<div class="notification-inbox-heading"><div><p class="eyebrow">YOUR ACTIVITY</p><h2>Notification inbox</h2><p class="notification-help">Your latest marketplace updates, newest first.</p></div><form method="POST" action="{{ route('notifications.read-all') }}">@csrf<button class="notification-text-button" type="submit">Mark all read</button></form></div>
+<div class="notification-filter-row"><span class="notification-filter active">All updates</span><span class="notification-unread-total">{{ count(array_filter($notifications, fn($n)=>empty($n['is_read']))) }} unread</span></div>
+@forelse($notifications as $notification)
+<article class="notification-entry {{ $notification['is_read'] ? 'is-read' : 'is-unread' }}"><span class="notification-entry-icon notification-type-{{ $notification['type'] ?? 'general' }}">{{ match($notification['type'] ?? 'general') { 'payment'=>'₦', 'shipping'=>'↗', 'order'=>'▣', 'refund'=>'↩', 'supplier'=>'◇', default=>'✳' } }}</span><div class="notification-entry-content"><div class="notification-entry-top"><strong>{{ $notification['title'] }}</strong><time>{{ \Illuminate\Support\Carbon::parse($notification['created_at'])->diffForHumans() }}</time></div><p>{{ $notification['message'] }}</p><div class="notification-entry-actions">@if(!empty($notification['action_url']))<a href="{{ $notification['action_url'] }}">View details ↗</a>@endif @unless($notification['is_read'])<form method="POST" action="{{ route('notifications.read',$notification['id']) }}">@csrf<button type="submit">Mark as read</button></form>@endunless</div></div>@unless($notification['is_read'])<span class="notification-unread-dot" aria-label="Unread"></span>@endunless</article>
+@empty<div class="notification-empty-state"><span>✳</span><h3>All quiet for now.</h3><p>Your order, payment and delivery updates will appear here. Send yourself a test notification from the settings panel.</p></div>@endforelse
+</article></section>
 @endsection
