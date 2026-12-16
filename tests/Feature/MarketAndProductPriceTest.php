@@ -17,7 +17,9 @@ class MarketAndProductPriceTest extends TestCase
             ->assertSessionHas('veyora.market.country', 'GB')
             ->assertSessionHas('veyora.market.currency', 'GBP');
 
-        $this->mockRates();
+        $provider = Mockery::mock(ExchangeRateProvider::class);
+        $provider->shouldNotReceive('usdRates');
+        $this->app->instance(ExchangeRateProvider::class, $provider);
 
         $this->get('/cart')
             ->assertOk()
