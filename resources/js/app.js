@@ -188,3 +188,54 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 });
+
+
+// Accessible mobile navigation drawer.
+document.addEventListener('DOMContentLoaded', () => {
+    const drawer = document.getElementById('veyora-mobile-drawer');
+    const backdrop = document.getElementById('veyora-drawer-backdrop');
+    const openButton = document.getElementById('veyora-menu-open');
+    const closeButton = document.getElementById('veyora-menu-close');
+    if (!drawer || !backdrop || !openButton || !closeButton) return;
+
+    let previousFocus = null;
+    const closeDrawer = () => {
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        drawer.setAttribute('inert', '');
+        backdrop.hidden = true;
+        openButton.setAttribute('aria-expanded', 'false');
+        document.body.classList.remove('veyora-drawer-open');
+        if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+    };
+    const openDrawer = () => {
+        previousFocus = document.activeElement;
+        backdrop.hidden = false;
+        drawer.removeAttribute('inert');
+        drawer.setAttribute('aria-hidden', 'false');
+        openButton.setAttribute('aria-expanded', 'true');
+        document.body.classList.add('veyora-drawer-open');
+        requestAnimationFrame(() => {
+            drawer.classList.add('is-open');
+            closeButton.focus();
+        });
+    };
+
+    openButton.addEventListener('click', () => {
+        if (openButton.getAttribute('aria-expanded') === 'true') closeDrawer();
+        else openDrawer();
+    });
+    closeButton.addEventListener('click', closeDrawer);
+    backdrop.addEventListener('click', closeDrawer);
+    drawer.querySelectorAll('a').forEach((link) => link.addEventListener('click', closeDrawer));
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && drawer.classList.contains('is-open')) closeDrawer();
+        if (event.key === 'Tab' && drawer.classList.contains('is-open')) {
+            const focusable = [...drawer.querySelectorAll('a[href],button:not([disabled]),select,input')].filter(el => !el.hasAttribute('disabled'));
+            if (!focusable.length) return;
+            const first = focusable[0], last = focusable[focusable.length - 1];
+            if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+            else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+        }
+    });
+});

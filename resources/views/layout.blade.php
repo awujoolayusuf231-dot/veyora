@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216"><link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=20261216">
-    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}?v=20261216">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216b"><link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=20261216b">
+    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}?v=20261216b">
     @vite(['resources/css/app.css','resources/js/app.js'])
     <style>
 .mobile-logout-form{display:inline-flex!important;align-items:center;margin:0}
@@ -69,44 +69,64 @@
     <div class="desktop-nav-row"><nav class="desktop-nav"><a href="{{ route('products.index') }}">Shop all</a><a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a><a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a><a href="{{ route('products.index') }}#collections">Collections</a>@if(!in_array($role,['supplier','admin']))<a href="{{ route('seller.application') }}">Sell on Veyora</a>@endif</nav><div class="desktop-nav-right"><form method="POST" action="{{ route('market.update') }}" class="inline-flex items-center gap-2">@csrf<label for="veyora-market-country" class="text-xs font-semibold">Display market</label><select id="veyora-market-country" name="country" onchange="this.form.submit()" class="rounded-full border border-slate-200 bg-white px-2 py-1 text-xs">@foreach($veyoraMarketCountries as $code=>$market)<option value="{{ $code }}" @selected($veyoraMarketCountry['code']===$code)>{{ $market['name'] }} ({{ $market['currency'] }})</option>@endforeach</select><span class="text-[10px] text-slate-500">Display currency only · checkout in NGN</span></form>@if(session()->has('supabase') && in_array($role,['supplier','admin']))<a href="{{ route('supplier.dashboard') }}">Supplier hub</a>@endif @if($role==='admin')<a href="{{ route('admin.dashboard') }}">Admin studio</a>@endif <span>SHOP LOCAL. DISCOVER GLOBAL.</span></div></div>
 </header>
 <header class="mobile-header" role="banner">
-    <div class="mobile-header-main">
-        <a href="{{ route('home') }}" class="mobile-brand" aria-label="Veyora Market home">
-            <img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market" width="1774" height="887">
+    <div class="mobile-topbar">
+        <button type="button" class="mobile-menu-trigger" id="veyora-menu-open" aria-label="Open navigation menu" aria-controls="veyora-mobile-drawer" aria-expanded="false">
+            <span></span><span></span><span></span>
+        </button>
+        <a href="{{ route('home') }}" class="mobile-brand" aria-label="Veyora Market home"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market" width="1774" height="887"></a>
+        <a href="{{ route('cart.index') }}" class="mobile-cart-trigger" aria-label="Shopping bag">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
+            <span>Bag</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b>
         </a>
-        <div class="mobile-header-actions" aria-label="Quick actions">
-            @if(session()->has('supabase.user.id'))
-                <a href="{{ route('notifications.index') }}" class="mobile-action-icon mobile-notification-link veyora-bell-link" aria-label="Notifications" title="Notifications">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-                    @if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b>@endif
-                </a>
-            @endif
-            <a href="{{ route('cart.index') }}" class="mobile-action-icon mobile-cart" aria-label="Shopping cart"><span aria-hidden="true">♧</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>
-            @if(session()->has('supabase.user.id'))
-                <a class="mobile-action-icon mobile-profile" href="{{ $role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account')) }}" aria-label="My account">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</a>
-            @else
-                <a href="{{ route('login') }}" class="mobile-login-button">Sign in</a>
-            @endif
-        </div>
-    </div>
-    <div class="mobile-market-row">
-        <form method="POST" action="{{ route('market.update') }}" class="mobile-market-form">@csrf
-            <label for="mobile-market-select">Market</label>
-            <select id="mobile-market-select" name="country" aria-label="Choose shopping market" onchange="this.form.submit()">
-                @foreach($veyoraMarketCountries as $code=>$market)<option value="{{ $code }}" @selected($veyoraMarketCountry['code']===$code)>{{ $market['name'] }} · {{ $market['currency'] }}</option>@endforeach
-            </select>
-        </form>
-        <span class="mobile-currency-note">Checkout in NGN</span>
     </div>
     <form action="{{ route('products.index') }}" method="GET" class="mobile-search">
         <span aria-hidden="true">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button aria-label="Search">↗</button>
     </form>
-    <nav class="mobile-quick-links" aria-label="Explore Veyora">
-        <a href="{{ route('products.index') }}">Explore all</a>
-        <a href="{{ route('products.index',['origin'=>'Nigeria']) }}">Made in Nigeria</a>
-        <a href="{{ route('products.index',['origin'=>'international']) }}">Global finds</a>
-        @if(!in_array($role,['supplier','admin']))<a href="{{ route('seller.application') }}">Sell on Veyora</a>@endif
-    </nav>
 </header>
+<div class="mobile-drawer-backdrop" id="veyora-drawer-backdrop" hidden></div>
+<aside class="mobile-drawer" id="veyora-mobile-drawer" aria-label="Veyora navigation" aria-hidden="true" inert>
+    <div class="mobile-drawer-head">
+        <a href="{{ route('home') }}" class="mobile-drawer-logo"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market"></a>
+        <button type="button" id="veyora-menu-close" class="mobile-drawer-close" aria-label="Close navigation menu">×</button>
+    </div>
+    @if(session()->has('supabase.user.id'))
+    <div class="mobile-drawer-account">
+        <span class="mobile-drawer-avatar">{{ strtoupper(substr(session('supabase.profile.full_name') ?: session('supabase.user.email'),0,1)) }}</span>
+        <span><small>WELCOME BACK</small><strong>{{ session('supabase.profile.full_name') ?: session('supabase.user.email') }}</strong></span>
+    </div>
+    @else
+    <div class="mobile-drawer-account"><span><small>WELCOME TO VEYORA</small><strong>Discover something good.</strong></span></div>
+    @endif
+    <nav class="mobile-drawer-nav" aria-label="Main menu">
+        <a href="{{ route('home') }}"><span>⌂</span> Home</a>
+        <a href="{{ route('products.index') }}"><span>⌕</span> Explore products</a>
+        <a href="{{ route('products.index',['origin'=>'Nigeria']) }}"><span>✳</span> Made in Nigeria</a>
+        <a href="{{ route('products.index',['origin'=>'international']) }}"><span>◎</span> Global finds</a>
+        @if(session()->has('supabase.user.id'))
+            <a href="{{ route('notifications.index') }}"><span>♧</span> Notifications @if($notificationUnread > 0)<b class="mobile-drawer-count">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b>@endif</a>
+            <a href="{{ route('account') }}"><span>◉</span> My account</a>
+            @if($role==='supplier')<a href="{{ route('supplier.dashboard') }}"><span>▦</span> Seller workspace</a>@endif
+            @if($role==='admin')<a href="{{ route('admin.dashboard') }}"><span>▦</span> Admin dashboard</a>@endif
+        @else
+            <a href="{{ route('login') }}"><span>↗</span> Sign in</a>
+            <a href="{{ route('register') }}"><span>＋</span> Create account</a>
+        @endif
+        @if(!in_array($role,['supplier','admin']))<a href="{{ route('seller.application') }}"><span>◇</span> Sell on Veyora</a>@endif
+        <a href="https://wa.me/{{ config('marketplace.whatsapp') }}" target="_blank" rel="noopener"><span>?</span> Help & support</a>
+    </nav>
+    <div class="mobile-drawer-market">
+        <label for="mobile-market-select">Your shopping market</label>
+        <form method="POST" action="{{ route('market.update') }}">@csrf
+            <select id="mobile-market-select" name="country" onchange="this.form.submit()" aria-label="Choose shopping market">
+                @foreach($veyoraMarketCountries as $code=>$market)<option value="{{ $code }}" @selected($veyoraMarketCountry['code']===$code)>{{ $market['name'] }} · {{ $market['currency'] }}</option>@endforeach
+            </select>
+        </form>
+        <p>Prices are displayed in your selected currency. Checkout and Paystack payments remain in NGN.</p>
+    </div>
+    @if(session()->has('supabase.user.id'))
+    <form method="POST" action="{{ route('logout') }}" class="mobile-drawer-logout js-onesignal-logout">@csrf<button type="submit">Log out <span>↗</span></button></form>
+    @endif
+</aside>
 <main class="page-shell">
     @if(session('status'))<div class="flash-success"><span>✓</span>{{ session('status') }}</div>@endif
     @if($errors->any())<div class="flash-error"><span>!</span>{{ $errors->first() }}</div>@endif
