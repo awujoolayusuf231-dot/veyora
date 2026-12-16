@@ -10,8 +10,8 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <link rel="manifest" href="{{ asset('manifest.webmanifest') }}">
-    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216"><link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=20261216">
-    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}?v=20261216">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}?v=20261216b"><link rel="shortcut icon" href="{{ asset('favicon.svg') }}?v=20261216b">
+    <link rel="apple-touch-icon" href="{{ asset('images/veyora-market-logo.png') }}?v=20261216b">
     @vite(['resources/css/app.css','resources/js/app.js'])
     <style>
 .mobile-logout-form{display:inline-flex!important;align-items:center;margin:0}
