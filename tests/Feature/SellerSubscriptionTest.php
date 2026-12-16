@@ -1,0 +1,80 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Http\Middleware\EnsureSupabaseAuthenticated;
+use App\Services\Paystack;
+use App\Services\SupabaseData;
+use Mockery;
+use Tests\TestCase;
+
+class SellerSubscriptionTest extends TestCase
+{
+    public function test_unverified_seller_cannot_start_a_subscription(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('select')->once()->andReturn([['verification_status'=>'pending']]);
+        $db->shouldNotReceive('adminSelect');
+        $this->app->instance(SupabaseData::class, $db);
+        $this->app->instance(Paystack::class, Mockery::mock(Paystack::class));
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->sellerSession())
+            ->from(route('supplier.subscription'))
+            ->post(route('supplier.subscription.checkout'), ['plan_id'=>'8c9d4b4d-6d5a-4c63-8dcb-7bcb3b7a9f10']);
+
+        $response->assertRedirect(route('supplier.subscription'));
+        $response->assertSessionHasErrors('subscription');
+    }
+
+    public function test_new_product_listing_requires_an_active_seller_plan(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('adminSelect')->once()->with('seller_subscriptions', Mockery::type('array'))->andReturn([]);
+        $db->shouldNotReceive('insert');
+        $this->app->instance(SupabaseData::class, $db);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->sellerSession())
+            ->from(route('supplier.products.create'))
+            ->post(route('supplier.products.store'), []);
+
+        $response->assertRedirect(route('supplier.subscription'));
+        $response->assertSessionHasErrors('subscription');
+    }
+
+    public function test_admin_price_change_clears_immutable_paystack_plan_code(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('adminSelect')->once()->andReturn([[
+            'id'=>'plan-1','code'=>'growth','amount_ngn'=>10000,'paystack_plan_code'=>'PLN_existing',
+        ]]);
+        $db->shouldReceive('adminUpdate')->once()->withArgs(function($table,$query,$payload): bool {
+            return $table === 'seller_subscription_plans'
+                && $payload['amount_ngn'] === 12000.0
+                && $payload['paystack_plan_code'] === null
+                && $payload['product_limit'] === 100
+                && $payload['analytics_enabled'] === true;
+        })->andReturn([]);
+        $this->app->instance(SupabaseData::class, $db);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession(['supabase'=>['user'=>['id'=>'admin-1']]])
+            ->patch(route('admin.subscription-plans.update','plan-1'), [
+                'name'=>'Growth','description'=>'Growth tools','amount_ngn'=>12000,
+                'product_limit'=>100,'featured_products'=>5,'analytics_enabled'=>1,
+                'priority_support'=>0,'active'=>1,'sort_order'=>2,
+            ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('status');
+    }
+
+    private function sellerSession(): array
+    {
+        return ['supabase'=>[
+            'access_token'=>'seller-token',
+            'user'=>['id'=>'seller-1','email'=>'seller@example.test'],
+        ]];
+    }
+}
