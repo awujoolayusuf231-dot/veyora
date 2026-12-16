@@ -45,10 +45,13 @@ jobs:
 
             git pull --ff-only origin main
 
+            # Remove stale manifests before Composer regenerates Laravel package metadata.
+            # The cached provider list may reference dev-only providers such as Laravel Pail.
+            rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+
             composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
-            # Refresh Laravel's package manifest after dev-only packages are removed.
-            rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
+            # Rebuild the package manifest using production dependencies only.
             php artisan package:discover --ansi
 
             php artisan optimize:clear
