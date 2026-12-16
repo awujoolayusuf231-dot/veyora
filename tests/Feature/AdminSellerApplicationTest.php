@@ -47,6 +47,7 @@ class AdminSellerApplicationTest extends TestCase
             'identity_document_path'=>null,'business_document_path'=>null,
         ]]);
         $db->shouldReceive('adminUpdate')->once()->with('supplier_profiles', ['id'=>'eq.customer-1'], Mockery::on(fn($payload) => $payload['verification_status']==='rejected'))->andReturn([]);
+        $db->shouldReceive('adminSelect')->once()->with('profiles', Mockery::type('array'))->andReturn([['id'=>'customer-1','role'=>'customer']]);
         $db->shouldNotReceive('adminUpdate')->with('profiles', Mockery::any(), Mockery::any());
         $this->app->instance(SupabaseData::class, $db);
 
