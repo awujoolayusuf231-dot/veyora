@@ -29,7 +29,7 @@ class SupplierProfileController extends Controller
             'business_email'=>'nullable|email|max:255',
             'phone'=>'required|string|max:30',
             'business_address'=>'required|string|max:500',
-            'business_registration_number'=>'nullable|string|max:100',
+            'business_registration_number'=>'required_if:account_type,business|nullable|string|max:100',
             'identity_document'=>'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
             'business_document'=>'nullable|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
