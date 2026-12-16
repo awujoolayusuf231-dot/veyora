@@ -125,3 +125,12 @@
 .notification-empty{margin-top:12px;border:1px dashed #dce2d8;border-radius:10px;background:#f8f8f3}
 .notification-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 @media(max-width:767px){.notification-settings-grid{gap:12px}.notification-settings-card:first-child{position:static}.notification-settings-card:nth-child(2){min-height:0}.notification-item{grid-template-columns:28px minmax(0,1fr);gap:9px;padding:13px 2px}.notification-item-mark{width:26px;height:26px}}
+
+/* Buyer and seller workspace activity summaries */
+.buyer-order-summary,.seller-fulfilment-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0 24px}
+.seller-fulfilment-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+.buyer-order-summary article,.seller-fulfilment-stats article{min-width:0;padding:16px 17px;background:#fffefa;border:1px solid #e2e5dc;border-radius:10px}
+.buyer-order-summary small,.seller-fulfilment-stats small{display:block;color:#8b7950;font-size:8px;font-weight:900;letter-spacing:.14em}
+.buyer-order-summary strong,.seller-fulfilment-stats strong{display:block;margin:7px 0 3px;color:#073b2b;font-family:Georgia,serif;font-size:29px;font-weight:500;line-height:1}
+.buyer-order-summary span,.seller-fulfilment-stats span{display:block;color:#7a867c;font-size:9px;line-height:1.5}
+@media(max-width:767px){.buyer-order-summary,.seller-fulfilment-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0 16px}.buyer-order-summary article,.seller-fulfilment-stats article{padding:12px}.buyer-order-summary strong,.seller-fulfilment-stats strong{font-size:24px}.buyer-order-summary span,.seller-fulfilment-stats span{font-size:8px}}
