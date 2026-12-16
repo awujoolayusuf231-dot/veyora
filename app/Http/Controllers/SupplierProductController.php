@@ -19,14 +19,16 @@ class SupplierProductController extends Controller
     private function subscriptionCapacity(SupabaseData $db): ?\Illuminate\Http\RedirectResponse
     {
         $subscriptions = $db->adminSelect('seller_subscriptions', [
-            'select'=>'id,plan_id',
+            'select'=>'id,plan_id,current_period_end,grace_until',
             'supplier_id'=>'eq.'.$this->ownerId(),
-            'status'=>'eq.active',
-            'current_period_end'=>'gt.'.now()->toIso8601String(),
+            'status'=>'in.(active,past_due)',
             'order'=>'current_period_end.desc',
-            'limit'=>1,
+            'limit'=>10,
         ]);
-        $subscription = $subscriptions[0] ?? null;
+        $subscription = collect($subscriptions)->first(fn($item) =>
+            (!empty($item['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($item['current_period_end'])->isFuture())
+            || (!empty($item['grace_until']) && \\Illuminate\\Support\\Carbon::parse($item['grace_until'])->isFuture())
+        );
         if (!$subscription) return redirect()->route('supplier.subscription')->withErrors(['subscription'=>'Choose an active seller membership before adding more product listings.']);
 
         $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'product_limit','id'=>'eq.'.$subscription['plan_id'],'limit'=>1]);
