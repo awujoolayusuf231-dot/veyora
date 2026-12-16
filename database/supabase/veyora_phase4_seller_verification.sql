@@ -30,38 +30,47 @@ set search_path = public
 as $$
 begin
     if coalesce(auth.role(), '') <> 'service_role' then
-        if new.verification_status is distinct from old.verification_status
-           or new.verification_reviewed_at is distinct from old.verification_reviewed_at
-           or new.verification_reviewed_by is distinct from old.verification_reviewed_by
-           or new.verification_notes is distinct from old.verification_notes then
-            raise exception 'Supplier verification decisions can only be changed by marketplace administrators.';
-        end if;
-
-        if new.account_type is distinct from old.account_type
-           or new.legal_name is distinct from old.legal_name
-           or new.business_registration_number is distinct from old.business_registration_number
-           or new.identity_document_path is distinct from old.identity_document_path
-           or new.business_document_path is distinct from old.business_document_path
-           or new.business_name is distinct from old.business_name
-           or new.country is distinct from old.country
-           or new.supplier_type is distinct from old.supplier_type
-           or new.business_email is distinct from old.business_email
-           or new.phone is distinct from old.phone
-           or new.business_address is distinct from old.business_address then
+        if tg_op = 'INSERT' then
+            -- A newly created supplier profile can never self-approve.
             new.verification_status := 'pending';
-            new.verification_submitted_at := now();
+            new.verification_submitted_at := coalesce(new.verification_submitted_at, now());
             new.verification_reviewed_at := null;
             new.verification_reviewed_by := null;
             new.verification_notes := null;
+        else
+            if new.verification_status is distinct from old.verification_status
+               or new.verification_reviewed_at is distinct from old.verification_reviewed_at
+               or new.verification_reviewed_by is distinct from old.verification_reviewed_by
+               or new.verification_notes is distinct from old.verification_notes then
+                raise exception 'Supplier verification decisions can only be changed by marketplace administrators.';
+            end if;
+
+            if new.account_type is distinct from old.account_type
+               or new.legal_name is distinct from old.legal_name
+               or new.business_registration_number is distinct from old.business_registration_number
+               or new.identity_document_path is distinct from old.identity_document_path
+               or new.business_document_path is distinct from old.business_document_path
+               or new.business_name is distinct from old.business_name
+               or new.country is distinct from old.country
+               or new.supplier_type is distinct from old.supplier_type
+               or new.business_email is distinct from old.business_email
+               or new.phone is distinct from old.phone
+               or new.business_address is distinct from old.business_address then
+                new.verification_status := 'pending';
+                new.verification_submitted_at := now();
+                new.verification_reviewed_at := null;
+                new.verification_reviewed_by := null;
+                new.verification_notes := null;
+            end if;
         end if;
     end if;
     return new;
 end;
-$$;
+$;
 
 drop trigger if exists guard_supplier_verification_fields on public.supplier_profiles;
 create trigger guard_supplier_verification_fields
-before update on public.supplier_profiles
+before insert or update on public.supplier_profiles
 for each row execute function public.guard_supplier_verification_fields();
 
 comment on column public.supplier_profiles.identity_document_path is
