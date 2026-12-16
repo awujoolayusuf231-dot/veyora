@@ -56,6 +56,12 @@ class PaystackController extends Controller
         }
 
         if ($eventName !== 'charge.success') return response()->json(['received'=>true]);
+        if (data_get($event,'data.subscription.subscription_code') || data_get($event,'data.subscription_code')) {
+            try {
+                $handled = app(SellerSubscriptionController::class)->handleRenewalEvent($event, $db);
+                return $handled ? response()->json(['received'=>true]) : response()->json(['message'=>'Recurring subscription payment could not be reconciled.'], 422);
+            } catch (\\Throwable $e) { report($e); return response()->json(['message'=>'Recurring subscription payment could not be processed.'], 422); }
+        }
         $reference = (string) data_get($event, 'data.reference', '');
         if ($reference === '') return response()->json(['message'=>'Missing reference.'], 422);
         try {
