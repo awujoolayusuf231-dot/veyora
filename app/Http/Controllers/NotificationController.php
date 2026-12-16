@@ -27,10 +27,11 @@ class NotificationController extends Controller
         $email=(string)session('supabase.user.email','');
         $verified=session('supabase.user.email_confirmed_at') || session('supabase.user.confirmed_at');
         if ($request->boolean('email_enabled') && (!$verified || !filter_var($email,FILTER_VALIDATE_EMAIL))) return back()->withErrors(['email_enabled'=>'Verify your account email before enabling email notifications.']);
-        if ($request->boolean('push_enabled') && ! $request->session()->get('veyora_push_permission',false)) return back()->withErrors(['push_enabled'=>'Enable browser permission on this device before saving push notifications.']);
-        $payload=['user_id'=>$this->userId(),'email_enabled'=>$request->boolean('email_enabled'),'push_enabled'=>$request->boolean('push_enabled'),'marketing_email_enabled'=>$request->boolean('marketing_email_enabled'),'updated_at'=>now()->toIso8601String()];
         try {
-            $existing=$db->select('user_notification_preferences',['select'=>'user_id','user_id'=>'eq.'.$this->userId(),'limit'=>1],$this->token());
+            $existing=$db->select('user_notification_preferences',['select'=>'user_id,email_enabled,push_enabled','user_id'=>'eq.'.$this->userId(),'limit'=>1],$this->token());
+            $current=$existing[0] ?? [];
+            if ($request->boolean('push_enabled') && empty($current['push_enabled']) && ! $request->session()->get('veyora_push_permission',false)) return back()->withErrors(['push_enabled'=>'Enable browser permission on this device before saving push notifications.']);
+            $payload=['user_id'=>$this->userId(),'email_enabled'=>$request->boolean('email_enabled'),'push_enabled'=>$request->boolean('push_enabled'),'marketing_email_enabled'=>$request->boolean('marketing_email_enabled'),'updated_at'=>now()->toIso8601String()];
             if ($existing) $db->update('user_notification_preferences',['user_id'=>'eq.'.$this->userId()],$payload,$this->token());
             else $db->insert('user_notification_preferences',$payload,$this->token());
             return back()->with('status','Your notification preferences have been saved.');

@@ -10,7 +10,7 @@ class NotificationService
 {
     public function __construct(private SupabaseData $db) {}
 
-    public function notify(string $userId, string $title, string $message, string $type = 'general', ?string $actionUrl = null): void
+    public function notify(string $userId, string $title, string $message, string $type = 'general', ?string $actionUrl = null, ?string $eventKey = null): void
     {
         if ($userId === '') return;
         $type = in_array($type, ['general','order','payment','shipping','refund','supplier','system'], true) ? $type : 'general';
@@ -18,7 +18,7 @@ class NotificationService
             $this->db->adminInsert('user_notifications', [
                 'user_id'=>$userId, 'title'=>mb_substr($title,0,180),
                 'message'=>mb_substr($message,0,1000), 'type'=>$type,
-                'action_url'=>$actionUrl, 'is_read'=>false,
+                'action_url'=>$actionUrl, 'is_read'=>false, 'event_key'=>$eventKey,
                 'created_at'=>now()->toIso8601String(),
             ]);
             $rows = $this->db->adminSelect('user_notification_preferences', [

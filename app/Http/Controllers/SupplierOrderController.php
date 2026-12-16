@@ -88,7 +88,8 @@ class SupplierOrderController extends Controller
                         'Order '.$order['order_number'].' update',
                         $labels[$data['status']] ?? 'Your shipment status has changed.',
                         'shipping',
-                        route('orders.show', $shipment['order_id'])
+                        route('orders.show', $shipment['order_id']),
+                        'shipment:'.$id.':'.$data['status'].':'.now()->timestamp
                     );
                 }
             }

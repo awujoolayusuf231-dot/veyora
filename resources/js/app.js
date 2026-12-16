@@ -29,6 +29,32 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const preferencesForm = document.getElementById('veyora-notification-preferences');
+    if (preferencesForm) {
+        preferencesForm.addEventListener('submit', async (event) => {
+            const emailPreference = preferencesForm.querySelector('input[name="email_enabled"]');
+            if (!emailPreference?.checked || preferencesForm.dataset.emailLinked === 'true') return;
+            event.preventDefault();
+            const email = emailButton?.dataset.email;
+            if (!window.OneSignalDeferred || !email) {
+                const status = document.getElementById('veyora-push-status');
+                if (status) status.textContent = 'Email subscription is not ready. Please refresh and try again.';
+                return;
+            }
+            try {
+                await new Promise((resolve, reject) => window.OneSignalDeferred.push(async (OneSignal) => {
+                    try { await OneSignal.User.addEmail(email); resolve(); } catch (error) { reject(error); }
+                }));
+                preferencesForm.dataset.emailLinked = 'true';
+                preferencesForm.requestSubmit();
+            } catch (error) {
+                console.error('Veyora email subscription failed:', error);
+                const status = document.getElementById('veyora-push-status');
+                if (status) status.textContent = 'Email subscription could not be confirmed. Please try again.';
+            }
+        });
+    }
+
     if (emailButton) {
         emailButton.addEventListener('click', async () => {
             if (!window.OneSignalDeferred) return;
@@ -37,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!email) return;
                 await OneSignal.User.addEmail(email);
                 emailButton.textContent = 'Email updates enabled';
+                const preferencesForm = document.getElementById('veyora-notification-preferences');
+                if (preferencesForm) preferencesForm.dataset.emailLinked = 'true';
                 const pref = document.querySelector('#veyora-notification-preferences input[name="email_enabled"]');
                 if (pref) pref.checked = true;
                 document.getElementById('veyora-notification-preferences')?.requestSubmit();

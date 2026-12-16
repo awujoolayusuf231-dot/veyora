@@ -6,7 +6,7 @@
 <article class="notification-settings-card">
 <p class="eyebrow">HOW WE REACH YOU</p><h2>Notification preferences</h2>
 <p class="notification-help">In-app notifications are available in your Veyora account. Email and browser alerts are controlled separately.</p>
-<form method="POST" action="{{ route('notifications.preferences') }}" id="veyora-notification-preferences">@csrf
+<form method="POST" action="{{ route('notifications.preferences') }}" id="veyora-notification-preferences" data-email-linked="{{ !empty($preferences['email_enabled']) ? 'true' : 'false' }}">@csrf
 <label class="notification-toggle"><span><strong>Email notifications</strong><small>Order, payment, fulfilment and account updates sent to {{ session('supabase.user.email') }}.</small></span><input type="checkbox" name="email_enabled" value="1" @checked($preferences['email_enabled'] ?? false)></label>
 <label class="notification-toggle"><span><strong>Browser push notifications</strong><small>Alerts on this browser after permission is granted.</small></span><input type="checkbox" name="push_enabled" value="1" @checked($preferences['push_enabled'] ?? false)></label>
 <label class="notification-toggle"><span><strong>Optional product news</strong><small>Occasional marketplace announcements and promotional emails.</small></span><input type="checkbox" name="marketing_email_enabled" value="1" @checked($preferences['marketing_email_enabled'] ?? false)></label>
