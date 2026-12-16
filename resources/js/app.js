@@ -10,14 +10,21 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-    const pushButton = document.getElementById('veyora-push-optin');
-    const emailButton = document.getElementById('veyora-email-optin');
+    const pushButton = document.getElementById('veyora-push-enable');
+    const emailButton = document.getElementById('veyora-email-enable');
 
     if (pushButton) {
         pushButton.addEventListener('click', async () => {
             if (!window.OneSignalDeferred) return;
             window.OneSignalDeferred.push(async (OneSignal) => {
                 await OneSignal.Notifications.requestPermission();
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    const token = document.querySelector('meta[name="csrf-token"]')?.content;
+                    await fetch('/notifications/push-permission', {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':token,'Accept':'application/json'},body:JSON.stringify({granted:true})});
+                    const pref = document.querySelector('#veyora-notification-preferences input[name="push_enabled"]');
+                    if (pref) pref.checked = true;
+                    document.getElementById('veyora-notification-preferences')?.requestSubmit();
+                }
             });
         });
     }
@@ -30,6 +37,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!email) return;
                 await OneSignal.User.addEmail(email);
                 emailButton.textContent = 'Email updates enabled';
+                const pref = document.querySelector('#veyora-notification-preferences input[name="email_enabled"]');
+                if (pref) pref.checked = true;
+                document.getElementById('veyora-notification-preferences')?.requestSubmit();
                 emailButton.disabled = true;
             });
         });
