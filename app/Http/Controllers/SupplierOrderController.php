@@ -10,6 +10,29 @@ use RuntimeException;
 
 class SupplierOrderController extends Controller
 {
+    public function dashboard(SupabaseData $db): View
+    {
+        $token = (string) session('supabase.access_token');
+        $uid = (string) session('supabase.user.id');
+        $items = $db->select('order_items', ['select'=>'id,order_id','supplier_id'=>'eq.'.$uid,'limit'=>500], $token);
+        $orderIds = array_values(array_unique(array_column($items, 'order_id')));
+        $orders = [];
+        $shipments = [];
+        if ($orderIds) {
+            $in = 'in.('.implode(',', $orderIds).')';
+            $orders = $db->select('orders', ['select'=>'id,status,payment_status','id'=>$in,'order'=>'created_at.desc'], $token);
+            $shipments = $db->select('shipments', ['select'=>'id,status','supplier_id'=>'eq.'.$uid,'order_id'=>$in], $token);
+        }
+        $stats = [
+            'orders'=>count($orders),
+            'paid_orders'=>count(array_filter($orders, fn($order) => ($order['payment_status'] ?? '') === 'paid')),
+            'to_fulfil'=>count(array_filter($orders, fn($order) => ($order['payment_status'] ?? '') === 'paid' && !in_array(($order['status'] ?? ''), ['shipped','delivered','cancelled'], true))),
+            'in_transit'=>count(array_filter($shipments, fn($shipment) => in_array(($shipment['status'] ?? ''), ['picked_up','in_transit','out_for_delivery'], true))),
+            'delivered'=>count(array_filter($shipments, fn($shipment) => ($shipment['status'] ?? '') === 'delivered')),
+        ];
+        return view('supplier.dashboard', compact('stats'));
+    }
+
     public function index(SupabaseData $db): View
     {
         $token = (string) session('supabase.access_token');
