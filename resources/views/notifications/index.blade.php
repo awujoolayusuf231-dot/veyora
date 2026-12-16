@@ -44,7 +44,7 @@
     </form>
     <div class="nc-channel-actions">
         <button type="button" id="veyora-push-enable" class="nc-secondary-button">Enable browser alerts</button>
-        <button type="button" id="veyora-email-enable" class="nc-secondary-button" data-email="{{ session('supabase.user.email') }}">Connect email</button>
+        <button type="button" id="veyora-email-enable" class="nc-secondary-button" data-email="{{ session('supabase.user.email') }}" data-email-verified="{{ (session('supabase.user.email_confirmed_at') || session('supabase.user.confirmed_at')) ? 'true' : 'false' }}">Connect email</button>
     </div>
     <div class="nc-test-panel">
         <div><strong>Try a test notification</strong><p>Check that your inbox and enabled delivery channels are responding.</p></div>
@@ -147,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
         emailButton.disabled = true;
         try {
             if (!email) throw new Error('There is no email address on your Veyora account.');
+            if (emailButton.dataset.emailVerified !== 'true') throw new Error('Verify your Veyora account email before connecting email notifications.');
             const OneSignal = await waitForOneSignal();
             await OneSignal.login(@json((string) session('supabase.user.id')));
             OneSignal.User.addEmail(email);
