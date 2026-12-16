@@ -18,7 +18,7 @@ class PaystackController extends Controller
         try {
             $orderRows = $db->adminSelect('orders', ['select'=>'id','payment_reference'=>'eq.'.$reference,'limit'=>1]);
             if (!$orderRows) {
-                app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\\App\\Services\\Paystack::class));
+                app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\App\Services\Paystack::class));
                 $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'supplier_id,status','paystack_reference'=>'eq.'.$reference,'limit'=>1]);
                 $payment = $payments[0] ?? null;
                 if (!$payment || ($payment['status'] ?? '') !== 'success') return redirect()->route('login')->withErrors(['subscription'=>'Subscription payment is awaiting confirmation.']);
@@ -36,7 +36,7 @@ class PaystackController extends Controller
             if ($userId !== '') return redirect()->route('account')->withErrors(['payment'=>'This payment belongs to a different Veyora account.']);
             session(['url.intended'=>route('orders.show', $order['id'])]);
             return redirect()->route('login')->with('status', 'Payment successful. Sign in to view your confirmed order.');
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             report($e);
             return redirect()->route('account')->withErrors(['payment'=>'We received your payment return but could not finish confirming it. Contact support with your Paystack reference.']);
         }
@@ -52,7 +52,7 @@ class PaystackController extends Controller
             try {
                 $handled = app(SellerSubscriptionController::class)->handleRenewalEvent($event, $db);
                 return $handled ? response()->json(['received'=>true]) : response()->json(['message'=>'Subscription renewal could not be matched.'], 422);
-            } catch (\\Throwable $e) { report($e); return response()->json(['message'=>'Subscription renewal could not be processed.'], 422); }
+            } catch (\Throwable $e) { report($e); return response()->json(['message'=>'Subscription renewal could not be processed.'], 422); }
         }
 
         if ($eventName !== 'charge.success') return response()->json(['received'=>true]);
@@ -60,10 +60,10 @@ class PaystackController extends Controller
         if ($reference === '') return response()->json(['message'=>'Missing reference.'], 422);
         try {
             $orders = $db->adminSelect('orders', ['select'=>'id','payment_reference'=>'eq.'.$reference,'limit'=>1]);
-            if (!$orders) app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\\App\\Services\\Paystack::class));
+            if (!$orders) app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\App\Services\Paystack::class));
             else $this->verifyAndUpdate($reference, $paystack, $db);
             return response()->json(['received'=>true]);
-        } catch (\\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
+        } catch (\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
     }
 
     private function verifyAndUpdate(string $reference, PaymentGatewayInterface $paystack, SupabaseData $db): void
