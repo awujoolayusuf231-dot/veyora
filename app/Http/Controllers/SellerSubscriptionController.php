@@ -22,17 +22,24 @@ class SellerSubscriptionController extends Controller
         $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>10]);
         foreach ($subscriptions as $subscription) {
             $expiry = !empty($subscription['grace_until'])
-                ? \Illuminate\Support\Carbon::parse($subscription['grace_until'])
-                : (!empty($subscription['current_period_end']) ? \Illuminate\Support\Carbon::parse($subscription['current_period_end'])->addDays(5) : null);
-            if (in_array($subscription['status'] ?? '', ['active','past_due'], true) && $expiry && now()->greaterThan($expiry)) {
-                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','auto_renew'=>false,'updated_at'=>now()->toIso8601String()]);
+                ? \\Illuminate\\Support\\Carbon::parse($subscription['grace_until'])
+                : (!empty($subscription['current_period_end']) ? \\Illuminate\\Support\\Carbon::parse($subscription['current_period_end']) : null);
+            // Keep Paystack renewal enabled until its remote subscription is actually disabled.
+            if (in_array($subscription['status'] ?? '', ['active','past_due'], true)
+                && empty($subscription['auto_renew']) && $expiry && now()->greaterThan($expiry)) {
+                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','updated_at'=>now()->toIso8601String()]);
+            }
+            if (($subscription['status'] ?? '') === 'past_due'
+                && !empty($subscription['grace_until'])
+                && now()->greaterThan(\\Illuminate\\Support\\Carbon::parse($subscription['grace_until']))) {
+                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','updated_at'=>now()->toIso8601String()]);
             }
         }
         $subscriptions = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>10]);
         $payments = $db->adminSelect('seller_subscription_payments', ['select'=>'*','supplier_id'=>'eq.'.$id,'order'=>'created_at.desc','limit'=>20]);
         $profile = $db->select('supplier_profiles', ['select'=>'verification_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
         $verificationStatus = $profile[0]['verification_status'] ?? 'pending';
-        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \Illuminate\Support\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \Illuminate\Support\Carbon::parse($s['grace_until'])->isFuture())));
+        $current = collect($subscriptions)->first(fn($s)=>in_array($s['status'] ?? '', ['active','past_due'], true) && ((!empty($s['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($s['current_period_end'])->isFuture()) || (!empty($s['grace_until']) && \\Illuminate\\Support\\Carbon::parse($s['grace_until'])->isFuture()) || !empty($s['auto_renew')));
         return view('supplier.subscription', compact('plans','subscriptions','payments','current','verificationStatus'));
     }
 
@@ -59,6 +66,25 @@ class SellerSubscriptionController extends Controller
             if ($existingActive) {
                 return back()->withErrors(['subscription'=>'You already have a paid membership period. You can choose another plan after it expires; stop automatic renewal from your membership page if you do not want another charge.']);
             }
+            $staleRenewals = $db->adminSelect('seller_subscriptions', [
+                'select'=>'id,paystack_subscription_code,paystack_email_token',
+                'supplier_id'=>'eq.'.$supplierId,
+                'status'=>'in.(active,past_due,expired)',
+                'auto_renew'=>'eq.true',
+                'order'=>'created_at.desc',
+                'limit'=>10,
+            ]);
+            foreach ($staleRenewals as $stale) {
+                if (empty($stale['paystack_subscription_code']) || empty($stale['paystack_email_token'])) {
+                    return back()->withErrors(['subscription'=>'An older recurring subscription still needs cancellation. Contact Veyora support before starting another plan.']);
+                }
+                $paystack->disableSubscription((string)$stale['paystack_subscription_code'], (string)$stale['paystack_email_token']);
+                $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$stale['id']], [
+                    'auto_renew'=>false,'cancel_at_period_end'=>false,'status'=>'expired',
+                    'updated_at'=>now()->toIso8601String(),
+                ]);
+            }
+
             $plans = $db->adminSelect('seller_subscription_plans', ['select'=>'*','id'=>'eq.'.$data['plan_id'],'active'=>'eq.true','limit'=>1]);
             $plan = $plans[0] ?? null;
             abort_unless($plan, 404);
@@ -281,7 +307,7 @@ class SellerSubscriptionController extends Controller
     {
         $id = $this->supplierId();
         try {
-            $rows = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'status'=>'in.(active,past_due)','order'=>'created_at.desc','limit'=>1]);
+            $rows = $db->adminSelect('seller_subscriptions', ['select'=>'*','supplier_id'=>'eq.'.$id,'status'=>'in.(active,past_due,expired)','auto_renew'=>'eq.true','order'=>'created_at.desc','limit'=>1]);
             $subscription = $rows[0] ?? null;
             abort_unless($subscription,404);
             if (!empty($subscription['paystack_subscription_code'])) {
@@ -290,9 +316,12 @@ class SellerSubscriptionController extends Controller
                 }
                 $paystack->disableSubscription((string)$subscription['paystack_subscription_code'],(string)$subscription['paystack_email_token']);
             }
+            $periodStillPaid = !empty($subscription['current_period_end'])
+                && \\Illuminate\\Support\\Carbon::parse($subscription['current_period_end'])->isFuture();
             $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], [
                 'auto_renew'=>false,
-                'cancel_at_period_end'=>true,
+                'cancel_at_period_end'=>$periodStillPaid,
+                'status'=>$periodStillPaid ? 'active' : 'expired',
                 'updated_at'=>now()->toIso8601String(),
             ]);
             return back()->with('status','Automatic renewal has been stopped. Your paid access remains until the current period ends.');
