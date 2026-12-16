@@ -48,7 +48,7 @@ class PaystackController extends Controller
         $event = $request->json()->all();
         $eventName = (string)($event['event'] ?? '');
 
-        if (in_array($eventName, ['invoice.payment_success','invoice.payment_failed','invoice.update','subscription.not_renew','subscription.disable'], true)) {
+        if (in_array($eventName, ['invoice.payment_failed','invoice.update','subscription.not_renew','subscription.disable'], true)) {
             try {
                 $handled = app(SellerSubscriptionController::class)->handleRenewalEvent($event, $db);
                 return $handled ? response()->json(['received'=>true]) : response()->json(['message'=>'Subscription renewal could not be matched.'], 422);
