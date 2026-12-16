@@ -26,8 +26,8 @@ class SupplierProductController extends Controller
             'limit'=>10,
         ]);
         $subscription = collect($subscriptions)->first(fn($item) =>
-            (!empty($item['current_period_end']) && \\Illuminate\\Support\\Carbon::parse($item['current_period_end'])->isFuture())
-            || (!empty($item['grace_until']) && \\Illuminate\\Support\\Carbon::parse($item['grace_until'])->isFuture())
+            (!empty($item['current_period_end']) && \Illuminate\\Support\\Carbon::parse($item['current_period_end'])->isFuture())
+            || (!empty($item['grace_until']) && \Illuminate\\Support\\Carbon::parse($item['grace_until'])->isFuture())
         );
         if (!$subscription) return redirect()->route('supplier.subscription')->withErrors(['subscription'=>'Choose an active seller membership before adding more product listings.']);
 
