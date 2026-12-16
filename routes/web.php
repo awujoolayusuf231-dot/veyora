@@ -55,6 +55,7 @@ Route::middleware('supabase.auth:admin')->prefix('admin')->name('admin.')->group
  Route::patch('/products/{id}',[AdminController::class,'updateProduct'])->name('products.update');
  Route::get('/suppliers',[AdminController::class,'suppliers'])->name('suppliers');
  Route::patch('/suppliers/{id}',[AdminController::class,'updateSupplier'])->name('suppliers.update');
+ Route::get('/suppliers/{id}/documents/{type}',[SupplierProfileController::class,'verificationDocument'])->name('suppliers.documents');
  Route::get('/orders',[AdminController::class,'orders'])->name('orders');
  Route::get('/inventory-issues',[AdminController::class,'inventoryIssues'])->name('inventory-issues');
  Route::get('/integrations',[AdminController::class,'integrations'])->name('integrations');
