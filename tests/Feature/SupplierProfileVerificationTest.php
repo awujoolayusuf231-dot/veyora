@@ -1,13 +1,13 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Http\\Middleware\\EnsureSupabaseAuthenticated;
-use App\\Services\\SupabaseData;
-use Illuminate\\Http\\UploadedFile;
-use Illuminate\\Support\\Facades\\Storage;
+use App\Http\Middleware\EnsureSupabaseAuthenticated;
+use App\Services\SupabaseData;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Mockery;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 class SupplierProfileVerificationTest extends TestCase
 {
@@ -38,7 +38,7 @@ class SupplierProfileVerificationTest extends TestCase
                 'business_email'=>'ada@example.test',
                 'phone'=>'08012345678',
                 'business_address'=>'Ibadan, Oyo State',
-                'identity_document'=>UploadedFile::fake()->createWithContent('identity.pdf', "%PDF-1.4\\nSeller ID\\n"),
+                'identity_document'=>UploadedFile::fake()->createWithContent('identity.pdf', "%PDF-1.4\nSeller ID\n"),
             ]);
 
         $response->assertRedirect(route('supplier.dashboard'));
@@ -66,7 +66,7 @@ class SupplierProfileVerificationTest extends TestCase
                 'supplier_type'=>'local',
                 'phone'=>'08012345678',
                 'business_address'=>'Ibadan, Oyo State',
-                'identity_document'=>UploadedFile::fake()->createWithContent('identity.pdf', "%PDF-1.4\\nSeller ID\\n"),
+                'identity_document'=>UploadedFile::fake()->createWithContent('identity.pdf', "%PDF-1.4\nSeller ID\n"),
             ]);
 
         $response->assertRedirect(route('supplier.profile'));
