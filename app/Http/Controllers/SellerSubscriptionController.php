@@ -23,7 +23,7 @@ class SellerSubscriptionController extends Controller
         foreach ($subscriptions as $subscription) {
             if (in_array($subscription['status'] ?? '', ['active','past_due'], true)
                 && !empty($subscription['current_period_end'])
-                && now()->greaterThan(\\Illuminate\\Support\\Carbon::parse($subscription['current_period_end'])->addDays(5))) {
+                && now()->greaterThan(\Illuminate\Support\Carbon::parse($subscription['current_period_end'])->addDays(5))) {
                 $db->adminUpdate('seller_subscriptions', ['id'=>'eq.'.$subscription['id']], ['status'=>'expired','auto_renew'=>false,'updated_at'=>now()->toIso8601String()]);
             }
         }
