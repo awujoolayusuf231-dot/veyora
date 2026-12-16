@@ -167,3 +167,24 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+
+// Notification inbox: switch between all and unread items.
+document.addEventListener('DOMContentLoaded', () => {
+    const filters = document.querySelectorAll('[data-notification-filter]');
+    const items = document.querySelectorAll('[data-notification-item]');
+    if (!filters.length || !items.length) return;
+    filters.forEach((filter) => {
+        filter.addEventListener('click', () => {
+            const mode = filter.dataset.notificationFilter;
+            filters.forEach((button) => {
+                const active = button === filter;
+                button.classList.toggle('active', active);
+                button.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+            items.forEach((item) => {
+                item.hidden = mode === 'unread' && item.dataset.read === 'true';
+            });
+        });
+    });
+});
