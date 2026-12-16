@@ -74,7 +74,7 @@ class PaystackController extends Controller
 
     private function verifyAndUpdate(string $reference, PaymentGatewayInterface $paystack, SupabaseData $db): void
     {
-        $rows = $db->adminSelect('orders', ['select'=>'id,total,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
+        $rows = $db->adminSelect('orders', ['select'=>'id,customer_id,order_number,total,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
         $order = $rows[0] ?? null;
         if (!$order) throw new RuntimeException('We could not find an order for this payment reference.');
         if (($order['payment_status'] ?? '') === 'paid') return;
@@ -92,5 +92,6 @@ class PaystackController extends Controller
 
         $result = $db->adminRpc('confirm_paid_order_and_deduct_stock', ['p_order_id'=>$order['id']]);
         if (($result['success'] ?? false) !== true) throw new RuntimeException('Payment was verified, but inventory confirmation needs administrator review.');
+        app(\\App\\Services\\NotificationService::class)->notify((string)$order['customer_id'], 'Payment confirmed', 'Your payment for order '.$order['order_number'].' has been confirmed. We will keep you updated as it is prepared and shipped.', 'payment', route('orders.show', $order['id']));
     }
 }
