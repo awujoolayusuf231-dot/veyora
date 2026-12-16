@@ -303,3 +303,38 @@ revoke all on function public.confirm_seller_subscription_renewal(text,text,nume
 revoke all on function public.fail_seller_subscription_renewal(text,text,jsonb) from public, anon, authenticated;
 grant execute on function public.confirm_seller_subscription_renewal(text,text,numeric,jsonb) to service_role;
 grant execute on function public.fail_seller_subscription_renewal(text,text,jsonb) to service_role;
+
+
+create or replace function public.claim_seller_subscription_payment_processing(p_reference text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+    v_payment public.seller_subscription_payments%rowtype;
+    v_subscription public.seller_subscriptions%rowtype;
+begin
+    select * into v_payment from public.seller_subscription_payments
+    where paystack_reference=p_reference for update;
+    if not found then return jsonb_build_object('claimed',false,'message','Payment reference not found.'); end if;
+    if v_payment.status='success' then return jsonb_build_object('claimed',false,'already_processed',true); end if;
+
+    select * into v_subscription from public.seller_subscriptions
+    where id=v_payment.subscription_id for update;
+    if not found then return jsonb_build_object('claimed',false,'message','Subscription not found.'); end if;
+
+    if v_subscription.last_payment_status='processing'
+       and v_subscription.updated_at > now() - interval '5 minutes' then
+        return jsonb_build_object('claimed',false,'processing',true);
+    end if;
+
+    update public.seller_subscriptions
+    set last_payment_status='processing', updated_at=now()
+    where id=v_subscription.id;
+
+    return jsonb_build_object('claimed',true);
+end;
+$$;
+revoke all on function public.claim_seller_subscription_payment_processing(text) from public, anon, authenticated;
+grant execute on function public.claim_seller_subscription_payment_processing(text) to service_role;
