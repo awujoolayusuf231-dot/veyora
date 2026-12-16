@@ -8,36 +8,41 @@ use RuntimeException;
 
 class ShippingQuoteTest extends TestCase
 {
-    public function test_ibadan_delivery_is_a_single_receiver_paid_fee(): void
+    public function test_ibadan_delivery_is_two_thousand_five_hundred_naira_on_arrival(): void
     {
         $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'NG','shipping_city'=>'Ibadan','shipping_state'=>'Oyo State']);
         $this->assertSame(2500.0, $quote['fee']);
         $this->assertSame('pay_on_delivery', $quote['payment']);
+        $this->assertFalse($quote['delivery_fee_confirmation_required']);
     }
 
-    public function test_other_oyo_state_delivery_is_five_thousand_naira(): void
+    public function test_other_oyo_state_locations_require_logistics_confirmation_without_flat_fee(): void
     {
         $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'NG','shipping_city'=>'Ogbomoso','shipping_state'=>'Oyo']);
-        $this->assertSame(5000.0, $quote['fee']);
-        $this->assertSame('pay_on_delivery', $quote['payment']);
+        $this->assertSame(0.0, $quote['fee']);
+        $this->assertSame('after_confirmation', $quote['payment']);
+        $this->assertTrue($quote['delivery_fee_confirmation_required']);
     }
 
-    public function test_outside_oyo_domestic_delivery_defaults_to_five_thousand_naira(): void
+    public function test_domestic_delivery_outside_oyo_requires_logistics_confirmation_without_flat_five_thousand_fee(): void
     {
         $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'NG','shipping_city'=>'Lagos','shipping_state'=>'Lagos']);
-        $this->assertSame(5000.0, $quote['fee']);
+        $this->assertSame(0.0, $quote['fee']);
+        $this->assertTrue($quote['delivery_fee_confirmation_required']);
     }
 
-    public function test_outside_oyo_seller_quote_cannot_be_below_five_thousand(): void
-    {
-        $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'NG','shipping_city'=>'Lagos','shipping_state'=>'Lagos'], 4200);
-        $this->assertSame(5000.0, $quote['fee']);
-    }
-
-    public function test_outside_oyo_seller_quote_can_be_higher_than_minimum(): void
+    public function test_old_product_shipping_fee_is_not_applied_as_a_flat_domestic_delivery_fee(): void
     {
         $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'NG','shipping_city'=>'Abuja','shipping_state'=>'FCT'], 7500);
+        $this->assertSame(0.0, $quote['fee']);
+        $this->assertTrue($quote['delivery_fee_confirmation_required']);
+    }
+
+    public function test_international_manual_products_can_keep_a_seller_provided_estimate(): void
+    {
+        $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'GB','shipping_city'=>'London','shipping_state'=>''], 7500);
         $this->assertSame(7500.0, $quote['fee']);
+        $this->assertSame('pay_on_delivery', $quote['payment']);
     }
 
     public function test_international_manual_products_require_a_seller_quote(): void
