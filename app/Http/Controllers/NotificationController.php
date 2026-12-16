@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Services\SupabaseData;
 use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use RuntimeException;
@@ -43,6 +45,45 @@ class NotificationController extends Controller
         $request->validate(['granted'=>'required|boolean']);
         $request->session()->put('veyora_push_permission',$request->boolean('granted'));
         return back();
+    }
+
+
+    public function testPush(Request $request, SupabaseData $db): JsonResponse
+    {
+        $preferences = $db->select('user_notification_preferences', [
+            'select'=>'push_enabled','user_id'=>'eq.'.$this->userId(),'limit'=>1,
+        ], $this->token());
+        if (empty($preferences[0]['push_enabled'])) {
+            return response()->json(['ok'=>false,'message'=>'Save and enable browser notifications first.'], 422);
+        }
+        $appId = (string) config('onesignal.app_id');
+        $apiKey = (string) config('onesignal.rest_api_key');
+        if ($appId === '' || $apiKey === '') {
+            return response()->json(['ok'=>false,'message'=>'The notification delivery service is not fully configured.'], 503);
+        }
+        try {
+            $response = Http::withHeaders(['Authorization'=>'Key '.$apiKey,'Content-Type'=>'application/json'])
+                ->timeout(12)->post('https://api.onesignal.com/notifications', [
+                    'app_id'=>$appId,
+                    'include_aliases'=>['external_id'=>[$this->userId()]],
+                    'target_channel'=>'push',
+                    'headings'=>['en'=>'Veyora notifications are working'],
+                    'contents'=>['en'=>'You are all set. Important marketplace updates can now reach this device.'],
+                    'url'=>route('notifications.index'),
+                    'name'=>'Veyora notification test',
+                ]);
+            if ($response->failed()) {
+                return response()->json(['ok'=>false,'message'=>'The notification provider rejected the test. Please check your browser subscription and try again.'], 502);
+            }
+            $recipients = (int) $response->json('recipients', 0);
+            if ($recipients < 1) {
+                return response()->json(['ok'=>false,'message'=>'Your browser permission is saved, but no active push subscription was found for this account on this device. Re-enable notifications and try again.'], 422);
+            }
+            return response()->json(['ok'=>true,'message'=>'Test notification sent successfully to '.$recipients.' device(s).']);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['ok'=>false,'message'=>'We could not send the test notification. Please try again shortly.'], 502);
+        }
     }
 
     public function markRead(string $id,SupabaseData $db): RedirectResponse
