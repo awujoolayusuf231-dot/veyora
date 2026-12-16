@@ -46,6 +46,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::post('/checkout/shipping-quote',[StoreController::class,'quoteShipping'])->name('checkout.shipping-quote');
  Route::post('/checkout',[StoreController::class,'placeOrder'])->name('checkout.place');
  Route::get('/orders/{id}',[StoreController::class,'order'])->name('orders.show');
+ Route::post('/orders/{id}/restore-cart',[StoreController::class,'restoreAbandonedCart'])->whereUuid('id')->middleware('throttle:10,1')->name('orders.restore-cart');
 });
 Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){
  Route::get('/',[SupplierOrderController::class,'dashboard'])->name('dashboard');
