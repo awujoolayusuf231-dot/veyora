@@ -142,6 +142,16 @@ begin
         else v_now
     end;
 
+    -- A successful plan change supersedes any previous seller subscription.
+    update public.seller_subscriptions
+    set status = 'cancelled',
+        auto_renew = false,
+        cancel_at_period_end = false,
+        updated_at = v_now
+    where supplier_id = v_subscription.supplier_id
+      and id <> v_subscription.id
+      and status in ('active','past_due');
+
     update public.seller_subscriptions
     set status = 'active',
         amount_ngn = v_payment.amount_ngn,
