@@ -41,7 +41,7 @@ class NotificationService
                 'user_id'=>$userId, 'title'=>'Veyora notification test',
                 'message'=>'Your notification centre is connected. Important order and account updates will appear here.',
                 'type'=>'system', 'action_url'=>url('/notifications'), 'is_read'=>false,
-                'event_key'=>'notification-test:'.$userId.':'.now()->timestamp,
+                'event_key'=>'notification-test:'.$userId.':'.\\Illuminate\\Support\\Str::uuid(),
                 'created_at'=>now()->toIso8601String(),
             ]);
             $result['in_app'] = true;
@@ -49,8 +49,8 @@ class NotificationService
                 'select'=>'email_enabled,push_enabled','user_id'=>'eq.'.$userId,'limit'=>1,
             ]);
             $preferences = $rows[0] ?? [];
-            if (!empty($preferences['push_enabled'])) $result['push'] = $this->send($userId,'Veyora notification test','Your browser notifications are working.','/notifications','push');
-            if (!empty($preferences['email_enabled'])) $result['email'] = $this->send($userId,'Veyora notification test','Your email notifications are connected.','/notifications','email');
+            if (!empty($preferences['push_enabled'])) $result['push'] = $this->send($userId,'Veyora notification test','Your browser notifications are working.',url('/notifications'),'push');
+            if (!empty($preferences['email_enabled'])) $result['email'] = $this->send($userId,'Veyora notification test','Your email notifications are connected.',url('/notifications'),'email');
         } catch (Throwable $e) {
             Log::warning('Veyora test notification failed.', ['user_id'=>$userId,'error'=>$e->getMessage()]);
         }
