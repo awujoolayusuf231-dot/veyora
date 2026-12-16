@@ -27,6 +27,29 @@ class SellerSubscriptionTest extends TestCase
         $response->assertSessionHasErrors('subscription');
     }
 
+    public function test_seller_cannot_start_a_second_checkout_while_one_is_pending(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('select')->once()->andReturn([['verification_status'=>'verified']]);
+        $db->shouldReceive('adminSelect')->twice()->andReturn(
+            [],
+            [['id'=>'pending-subscription-1']]
+        );
+        $db->shouldNotReceive('adminInsert');
+        $paystack = Mockery::mock(Paystack::class);
+        $paystack->shouldNotReceive('createOrRetrievePlan');
+        $this->app->instance(SupabaseData::class, $db);
+        $this->app->instance(Paystack::class, $paystack);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->sellerSession())
+            ->from(route('supplier.subscription'))
+            ->post(route('supplier.subscription.checkout'), ['plan_id'=>'8c9d4b4d-6d5a-4c63-8dcb-7bcb3b7a9f10']);
+
+        $response->assertRedirect(route('supplier.subscription'));
+        $response->assertSessionHasErrors('subscription');
+    }
+
     public function test_new_product_listing_requires_an_active_seller_plan(): void
     {
         $db = Mockery::mock(SupabaseData::class);
