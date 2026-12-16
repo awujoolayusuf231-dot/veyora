@@ -256,22 +256,29 @@ class SellerSubscriptionController extends Controller
             return true;
         }
 
-        $reference = (string)($data['reference'] ?? '');
+        $reference = (string)(data_get($data,'reference') ?: data_get($data,'transaction.reference') ?: '');
+        if ($reference === '' && $name === 'invoice.payment_failed') {
+            $invoiceCode = (string)data_get($data,'invoice_code','');
+            if ($invoiceCode !== '') $reference = 'PAYSTACK-INV-'.$invoiceCode;
+        }
         if ($reference === '') return false;
 
-        // Webhook payloads may contain reusable authorization codes and email tokens.
-        // Keep only non-sensitive payment facts in the audit JSON.
+        // Paystack webhook data can include reusable authorization codes and email tokens.
+        // Persist only non-sensitive payment facts in the audit JSON.
         $response = array_intersect_key($data, array_flip([
-            'id','status','reference','amount','currency','channel','paid_at',
+            'id','status','reference','invoice_code','amount','currency','channel','paid_at',
             'gateway_response','fees','domain','ip_address','log',
         ]));
         $response['event'] = $name;
         $response['subscription_code'] = $subscriptionCode;
+        $response['reference'] = $reference;
 
         if ($name === 'invoice.update' && !in_array(strtolower((string)($data['status'] ?? '')), ['success','paid'], true)) return true;
 
         if (in_array($name, ['invoice.update','charge.success'], true)) {
-            $amount = ((int)($data['amount'] ?? 0))/100;
+            $currency = strtoupper((string)(data_get($data,'currency') ?: data_get($data,'transaction.currency') ?: 'NGN'));
+            if ($currency !== 'NGN') return false;
+            $amount = ((int)(data_get($data,'amount') ?? data_get($data,'transaction.amount') ?? 0))/100;
             $result = $db->adminRpc('confirm_seller_subscription_renewal', [
                 'p_subscription_code'=>$subscriptionCode,
                 'p_reference'=>$reference,
