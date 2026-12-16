@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Services\\SupabaseData;
-use Illuminate\\Http\\Request;
-use Illuminate\\Http\\RedirectResponse;
-use Illuminate\\Support\\Facades\\Storage;
+use App\Services\SupabaseData;
+use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
 class AdminSellerApplicationController extends Controller
