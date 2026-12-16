@@ -232,7 +232,16 @@ class SellerSubscriptionController extends Controller
 
         $reference = (string)($data['reference'] ?? '');
         if ($reference === '') return false;
-        $response = $data;
+
+        // Webhook payloads may contain reusable authorization codes and email tokens.
+        // Keep only non-sensitive payment facts in the audit JSON.
+        $response = array_intersect_key($data, array_flip([
+            'id','status','reference','amount','currency','channel','paid_at',
+            'gateway_response','fees','domain','ip_address','log',
+        ]));
+        $response['event'] = $name;
+        $response['subscription_code'] = $subscriptionCode;
+
         if ($name === 'invoice.update' && !in_array(strtolower((string)($data['status'] ?? '')), ['success','paid'], true)) return true;
 
         if (in_array($name, ['invoice.update','charge.success'], true)) {
