@@ -36,6 +36,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::get('/account',[AccountController::class,'index'])->name('account');
  Route::get('/notifications',[NotificationController::class,'index'])->name('notifications.index');
  Route::post('/notifications/preferences',[NotificationController::class,'updatePreferences'])->name('notifications.preferences');
+ Route::post('/notifications/test',[NotificationController::class,'testNotification'])->middleware('throttle:5,1')->name('notifications.test');
  Route::post('/notifications/push-permission',[NotificationController::class,'confirmPushPermission'])->name('notifications.push-permission');
  Route::post('/notifications/{id}/read',[NotificationController::class,'markRead'])->whereUuid('id')->name('notifications.read');
  Route::post('/notifications/read-all',[NotificationController::class,'markAllRead'])->name('notifications.read-all');
@@ -45,6 +46,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::post('/checkout/shipping-quote',[StoreController::class,'quoteShipping'])->name('checkout.shipping-quote');
  Route::post('/checkout',[StoreController::class,'placeOrder'])->name('checkout.place');
  Route::get('/orders/{id}',[StoreController::class,'order'])->name('orders.show');
+ Route::post('/orders/{id}/restore-cart',[StoreController::class,'restoreAbandonedCart'])->whereUuid('id')->middleware('throttle:10,1')->name('orders.restore-cart');
 });
 Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){
  Route::get('/',[SupplierOrderController::class,'dashboard'])->name('dashboard');

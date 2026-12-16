@@ -32,10 +32,35 @@ class NotificationService
         }
     }
 
-    private function send(string $userId,string $title,string $message,?string $actionUrl,string $channel): void
+    public function sendTest(string $userId): array
+    {
+        $result = ['in_app'=>false,'push'=>null,'email'=>null];
+        if ($userId === '') return $result;
+        try {
+            $this->db->adminInsert('user_notifications', [
+                'user_id'=>$userId, 'title'=>'Veyora notification test',
+                'message'=>'Your notification centre is connected. Important order and account updates will appear here.',
+                'type'=>'system', 'action_url'=>url('/notifications'), 'is_read'=>false,
+                'event_key'=>'notification-test:'.$userId.':'.\Illuminate\Support\Str::uuid(),
+                'created_at'=>now()->toIso8601String(),
+            ]);
+            $result['in_app'] = true;
+            $rows = $this->db->adminSelect('user_notification_preferences', [
+                'select'=>'email_enabled,push_enabled','user_id'=>'eq.'.$userId,'limit'=>1,
+            ]);
+            $preferences = $rows[0] ?? [];
+            if (!empty($preferences['push_enabled'])) $result['push'] = $this->send($userId,'Veyora notification test','Your browser notifications are working.',url('/notifications'),'push');
+            if (!empty($preferences['email_enabled'])) $result['email'] = $this->send($userId,'Veyora notification test','Your email notifications are connected.',url('/notifications'),'email');
+        } catch (Throwable $e) {
+            Log::warning('Veyora test notification failed.', ['user_id'=>$userId,'error'=>$e->getMessage()]);
+        }
+        return $result;
+    }
+
+    private function send(string $userId,string $title,string $message,?string $actionUrl,string $channel): bool
     {
         $appId=(string)config('onesignal.app_id'); $apiKey=(string)config('onesignal.rest_api_key');
-        if ($appId==='' || $apiKey==='') return;
+        if ($appId==='' || $apiKey==='') return false;
         $payload=['app_id'=>$appId,'include_aliases'=>['external_id'=>[$userId]],'target_channel'=>$channel,'name'=>'Veyora '.$channel.' notification'];
         if ($channel==='email') {
             $payload['email_subject']=$title;
@@ -47,6 +72,10 @@ class NotificationService
             $payload['url']=$actionUrl ?: url('/notifications');
         }
         $response=Http::withHeaders(['Authorization'=>'Key '.$apiKey,'Content-Type'=>'application/json'])->timeout(12)->post('https://api.onesignal.com/notifications',$payload);
-        if ($response->failed() || !$response->json('id')) Log::warning('OneSignal rejected notification.', ['channel'=>$channel,'status'=>$response->status(),'response'=>$response->json()]);
+        if ($response->failed() || !$response->json('id')) {
+            Log::warning('OneSignal rejected notification.', ['channel'=>$channel,'status'=>$response->status(),'response'=>$response->json()]);
+            return false;
+        }
+        return true;
     }
 }

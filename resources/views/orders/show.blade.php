@@ -7,6 +7,13 @@
             <div><p class="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">Order confirmation</p><h1 class="mt-2 text-2xl font-black sm:text-3xl">{{ $order['order_number'] }}</h1><p class="mt-1 text-sm text-slate-500">Placed {{ \Illuminate\Support\Carbon::parse($order['created_at'])->format('d M Y, H:i') }}</p></div>
             <span class="rounded-full px-3 py-2 text-xs font-extrabold {{ ($order['payment_status'] ?? '')==='paid'?'bg-emerald-50 text-emerald-800':'bg-amber-50 text-amber-800' }}">Payment: {{ ucfirst($order['payment_status'] ?? 'unpaid') }}</span>
         </div>
+        @if(($order['payment_status'] ?? '') !== 'paid' && ($order['status'] ?? '') === 'pending')
+        <div class="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+            <p class="text-sm font-bold text-amber-900">Looks like you left checkout before completing payment.</p>
+            <p class="mt-1 text-xs leading-5 text-amber-800">Your saved items are still here. Restore them to your cart, review current availability and complete checkout whenever you're ready.</p>
+            <form method="POST" action="{{ route('orders.restore-cart',$order['id']) }}" class="mt-3">@csrf<button type="submit" class="rounded-full bg-emerald-800 px-5 py-2.5 text-xs font-extrabold text-white">Restore items to my cart ↗</button></form>
+        </div>
+        @endif
         <div class="mt-6 divide-y divide-slate-100">
             @foreach($items as $item)
             <div class="flex justify-between gap-4 py-3 text-sm"><span class="min-w-0">{{ $item['product_name'] }} <span class="text-slate-400">× {{ $item['quantity'] }}</span>@if(!empty($item['selected_variant_name']))<small class="mt-1 block text-slate-500">Option: {{ $item['selected_variant_name'] }} @if(!empty($item['supplier_sku']))· {{ $item['supplier_sku'] }}@endif</small>@endif</span><strong class="shrink-0">₦{{ number_format((float)$item['line_total'],2) }}</strong></div>
