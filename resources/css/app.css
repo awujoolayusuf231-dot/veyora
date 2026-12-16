@@ -99,3 +99,38 @@
 .notification-empty h3{margin-top:8px;color:var(--pine);font-family:Georgia,serif;font-size:22px}
 .notification-empty p{margin-top:5px;color:#7d887e;font-size:10px}
 @media(max-width:767px){.notification-settings-grid{grid-template-columns:1fr;gap:10px;margin:12px 0 30px}.notification-settings-card{padding:15px}.notification-settings-card h2{font-size:21px}.notification-history-heading{align-items:flex-start}.notification-item{padding:11px 0}}
+
+/* Notification entry point: the bell opens the inbox; permission is requested in settings. */
+.veyora-bell-link{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 38px;width:38px;height:38px;border:1px solid #dce4da;border-radius:50%;background:#fffefa;color:#174532;transition:background .18s,border-color .18s,transform .18s}
+.veyora-bell-link:hover{background:#e9efe7;border-color:#b8c9b7;transform:translateY(-1px)}
+.veyora-bell-link svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.veyora-bell-link i{position:absolute;right:8px;top:7px;width:7px;height:7px;border:1.5px solid #fffefa;border-radius:50%;background:#d6a33d}
+@media(max-width:767px){.veyora-bell-link{width:34px;height:34px;flex-basis:34px}.veyora-bell-link svg{width:17px;height:17px}.veyora-bell-link i{right:6px;top:5px}}
+/* Notification inbox layout refinements */
+.notification-settings-grid{align-items:start;gap:20px;margin-top:24px}
+.notification-settings-card{border-radius:14px;box-shadow:0 8px 28px #183e2c08}
+.notification-settings-card:first-child{position:sticky;top:145px}
+.notification-settings-card:nth-child(2){min-height:360px}
+.notification-history-heading{padding-bottom:13px;border-bottom:1px solid #e9ebe4}
+.notification-item{grid-template-columns:34px minmax(0,1fr);gap:12px;padding:17px 4px}
+.notification-item-mark{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#edf2ea;font-size:14px}
+.notification-item.is-unread{margin:0 -8px;padding-right:12px;padding-left:12px;background:#f7f8f2}
+.notification-item.is-unread .notification-item-mark{background:#e4eddf;color:#1b5b39}
+.notification-item.is-read .notification-item-mark{background:#f0f0eb;color:#879188}
+.notification-item strong{font-size:12px}
+.notification-item p{font-size:11px}
+.notification-item-actions{align-items:center;gap:18px}
+.notification-item-actions form{margin:0}
+.notification-item-actions button,.notification-item-actions a{padding:5px 0}
+.notification-empty{margin-top:12px;border:1px dashed #dce2d8;border-radius:10px;background:#f8f8f3}
+.notification-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+@media(max-width:767px){.notification-settings-grid{gap:12px}.notification-settings-card:first-child{position:static}.notification-settings-card:nth-child(2){min-height:0}.notification-item{grid-template-columns:28px minmax(0,1fr);gap:9px;padding:13px 2px}.notification-item-mark{width:26px;height:26px}}
+
+/* Buyer and seller workspace activity summaries */
+.buyer-order-summary,.seller-fulfilment-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:20px 0 24px}
+.seller-fulfilment-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
+.buyer-order-summary article,.seller-fulfilment-stats article{min-width:0;padding:16px 17px;background:#fffefa;border:1px solid #e2e5dc;border-radius:10px}
+.buyer-order-summary small,.seller-fulfilment-stats small{display:block;color:#8b7950;font-size:8px;font-weight:900;letter-spacing:.14em}
+.buyer-order-summary strong,.seller-fulfilment-stats strong{display:block;margin:7px 0 3px;color:#073b2b;font-family:Georgia,serif;font-size:29px;font-weight:500;line-height:1}
+.buyer-order-summary span,.seller-fulfilment-stats span{display:block;color:#7a867c;font-size:9px;line-height:1.5}
+@media(max-width:767px){.buyer-order-summary,.seller-fulfilment-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0 16px}.buyer-order-summary article,.seller-fulfilment-stats article{padding:12px}.buyer-order-summary strong,.seller-fulfilment-stats strong{font-size:24px}.buyer-order-summary span,.seller-fulfilment-stats span{font-size:8px}}

@@ -47,7 +47,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::get('/orders/{id}',[StoreController::class,'order'])->name('orders.show');
 });
 Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){
- Route::get('/',fn()=>view('supplier.dashboard'))->name('dashboard');
+ Route::get('/',[SupplierOrderController::class,'dashboard'])->name('dashboard');
  Route::get('/subscription',[SellerSubscriptionController::class,'index'])->name('subscription');
  Route::post('/subscription/checkout',[SellerSubscriptionController::class,'checkout'])->middleware('throttle:5,1')->name('subscription.checkout');
  Route::post('/subscription/cancel',[SellerSubscriptionController::class,'cancel'])->middleware('throttle:3,1')->name('subscription.cancel');
