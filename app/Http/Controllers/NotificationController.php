@@ -52,7 +52,7 @@ class NotificationController extends Controller
         ], $success ? 200 : 503);
     }
 
-    public function confirmPushPermission(Request $request): RedirectResponse
+    public function confirmPushPermission(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate(['granted'=>'required|boolean']);
         $granted = $request->boolean('granted');
