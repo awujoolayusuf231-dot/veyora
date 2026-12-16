@@ -86,7 +86,7 @@ class SellerSubscriptionTest extends TestCase
                 && !array_key_exists('metadata', $safe);
         })->andReturn(['success'=>true]);
 
-        $handled = app(\\App\\Http\\Controllers\\SellerSubscriptionController::class)->handleRenewalEvent([
+        $handled = app(\App\Http\Controllers\SellerSubscriptionController::class)->handleRenewalEvent([
             'event'=>'charge.success',
             'data'=>[
                 'reference'=>'renewal-ref-1',
@@ -118,7 +118,7 @@ class SellerSubscriptionTest extends TestCase
                 && !array_key_exists('subscription', $safe);
         })->andReturn(['success'=>true]);
 
-        $handled = app(\\App\\Http\\Controllers\\SellerSubscriptionController::class)->handleRenewalEvent([
+        $handled = app(\App\Http\Controllers\SellerSubscriptionController::class)->handleRenewalEvent([
             'event'=>'invoice.payment_failed',
             'data'=>[
                 'invoice_code'=>'INV_test_123',
