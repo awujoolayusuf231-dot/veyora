@@ -1,10 +1,10 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Services\\SupabaseData;
+use App\Services\SupabaseData;
 use Mockery;
-use Tests\\TestCase;
+use Tests\TestCase;
 
 class PublicSellerStorefrontTest extends TestCase
 {
