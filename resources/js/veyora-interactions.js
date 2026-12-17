@@ -112,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
             submitter.dataset.originalHtml = submitter.innerHTML;
             submitter.classList.add('veyora-button-loading');
             submitter.setAttribute('aria-busy', 'true');
-            submitter.disabled = true;
+            submitter.setAttribute('aria-disabled', 'true');
             const label = submitter.dataset.loadingText || 'Processing…';
             submitter.innerHTML = '<span class="veyora-inline-spinner" aria-hidden="true"></span><span>' + label + '</span>';
         }
@@ -129,9 +129,9 @@ document.addEventListener('DOMContentLoaded', () => {
             delete form.dataset.veyoraSubmitting;
             const button = form.querySelector('button.veyora-button-loading');
             if (button) {
-                button.disabled = false;
                 button.classList.remove('veyora-button-loading');
                 button.removeAttribute('aria-busy');
+                button.removeAttribute('aria-disabled');
                 if (button.dataset.originalHtml) button.innerHTML = button.dataset.originalHtml;
                 delete button.dataset.originalHtml;
             }
