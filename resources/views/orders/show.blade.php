@@ -31,7 +31,7 @@
         @if((float)($order['delivery_fee_on_arrival'] ?? 0) > 0)
             <div class="flex justify-between gap-4 text-emerald-700"><span>Delivery fee due to courier on arrival</span><b>₦{{ number_format((float)$order['delivery_fee_on_arrival'],2) }}</b></div>
         @endif
-        @if(str_contains((string)($order['shipping_estimate'] ?? ''), 'confirmed by Veyora logistics'))
+        @if(str_contains((string)($order['shipping_estimate'] ?? ''), 'confirmed by assigned delivery partner'))
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Your delivery fee has not been added to the online payment. Veyora logistics will contact you to confirm the delivery cost before dispatch.</div>
         @endif
         @if(!empty($order['delivery_provider']) || !empty($order['delivery_assigned_name']) || !empty($order['delivery_assigned_phone']))
