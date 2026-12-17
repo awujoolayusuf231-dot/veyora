@@ -13,7 +13,7 @@
 <div class="orders-list">@forelse($orders as $order)
     <article class="order-row">
         <a href="{{ route('orders.show',$order['id']) }}" class="flex flex-wrap items-center justify-between gap-4">
-            <div><small>{{ \\Illuminate\\Support\\Carbon::parse($order['created_at'])->format('d M Y · H:i') }}</small><strong>{{ $order['order_number'] }}</strong></div>
+            <div><small>{{ \Illuminate\Support\Carbon::parse($order['created_at'])->format('d M Y · H:i') }}</small><strong>{{ $order['order_number'] }}</strong></div>
             <div class="order-statuses"><span class="status-pill">{{ ucfirst($order['status']) }}</span><span class="status-pill {{ $order['payment_status']==='paid'?'paid':'pending' }}">{{ ucfirst($order['payment_status']) }}</span><b>{{ $order['currency'] }} {{ number_format((float)$order['total'],2) }}</b>@if(($order['payment_status'] ?? '') !== 'paid' && ($order['status'] ?? '') === 'pending')<span class="text-xs font-extrabold text-emerald-800">View / resume ↗</span>@endif<i>↗</i></div>
         </a>
         @if(($order['payment_status'] ?? '') === 'pending' && ($order['status'] ?? '') === 'pending' && empty($order['payment_authorization_url']))
