@@ -31,5 +31,6 @@ class ShippingQuote
             'estimate'=>'Your delivery partner will confirm the exact fee for your destination before dispatch. No fixed minimum is applied and no unconfirmed delivery fee is added to checkout.',
             'payment'=>'after_confirmation',
             'delivery_fee_confirmation_required'=>true,
-        ];    }
+        ];
+    }
 }
