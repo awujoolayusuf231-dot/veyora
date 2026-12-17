@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers;
+namespace App\Http\Controllers;
 
-use App\\Services\\SupabaseApiException;
-use App\\Services\\SupabaseData;
-use Illuminate\\Support\\Str;
-use Illuminate\\View\\View;
+use App\Services\SupabaseApiException;
+use App\Services\SupabaseData;
+use Illuminate\Support\Str;
+use Illuminate\View\View;
 
 class PublicStoreController extends Controller
 {
