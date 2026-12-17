@@ -45,7 +45,7 @@ class PublicSellerStorefrontTest extends TestCase
             ->assertOk()
             ->assertSee('Test Seller Store')
             ->assertSee('Test Product')
-            ->assertSee('Share this store');
+            ->assertSee('Share storefront');
     }
 
     public function test_public_storefront_rejects_non_uuid_seller_identifiers(): void
