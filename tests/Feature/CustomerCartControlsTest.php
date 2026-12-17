@@ -8,7 +8,7 @@ class CustomerCartControlsTest extends TestCase
 {
     public function test_customer_can_remove_one_cart_item_and_checkout_data_is_invalidated(): void
     {
-        $this->withSession([
+        $this->from('/cart')->withSession([
             'cart' => [
                 'product-a' => ['name' => 'A', 'quantity' => 1, 'available_stock' => 5],
                 'product-b' => ['name' => 'B', 'quantity' => 2, 'available_stock' => 5],
