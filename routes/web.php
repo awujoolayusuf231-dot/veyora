@@ -12,6 +12,7 @@ use App\Http\Controllers\SupplierOrderController;
 use App\Http\Controllers\SellerSubscriptionController;
 use App\Http\Controllers\SellerApplicationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrderReviewController;
 use App\Http\Controllers\AdminSellerApplicationController;
 use Illuminate\Support\Facades\Route;
 Route::post('/market', [MarketController::class, 'update'])->middleware('throttle:20,1')->name('market.update');
