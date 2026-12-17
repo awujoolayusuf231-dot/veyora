@@ -396,3 +396,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 });
+
+
+// Shared premium launch and interaction feedback.
+import './veyora-interactions';
