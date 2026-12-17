@@ -81,4 +81,98 @@ class PaystackNotificationRetryTest extends TestCase
             ->assertOk()
             ->assertJsonPath('received', true);
     }
+
+    public function test_failed_payment_webhook_never_confirms_or_notifies_the_order(): void
+    {
+        $reference = 'paystack-reference-failed-1002';
+        $gateway = Mockery::mock(PaymentGatewayInterface::class);
+        $gateway->shouldReceive('validWebhookSignature')->once()->andReturn(true);
+        $gateway->shouldReceive('verify')->once()->with($reference)->andReturn([
+            'status' => 'failed',
+            'currency' => 'NGN',
+            'amount' => 150000,
+            'reference' => $reference,
+        ]);
+
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('adminSelect')->once()->with('orders', Mockery::on(
+            fn (array $query) => ($query['select'] ?? null) === 'id'
+                && ($query['payment_reference'] ?? null) === 'eq.'.$reference
+        ))->andReturn([['id' => self::ORDER_ID]]);
+        $db->shouldReceive('adminSelect')->once()->with('orders', Mockery::on(
+            fn (array $query) => ($query['select'] ?? null) === 'id,customer_id,order_number,total,payment_status,payment_reference'
+                && ($query['payment_reference'] ?? null) === 'eq.'.$reference
+        ))->andReturn([[
+            'id' => self::ORDER_ID,
+            'customer_id' => self::CUSTOMER_ID,
+            'order_number' => 'VY-1002',
+            'total' => '1500.00',
+            'payment_status' => 'pending',
+            'payment_reference' => $reference,
+        ]]);
+        $db->shouldReceive('adminUpdate')
+            ->once()
+            ->with('orders', ['id' => 'eq.'.self::ORDER_ID], ['payment_status' => 'failed']);
+        $db->shouldNotReceive('adminRpc');
+
+        $notifications = Mockery::mock(NotificationService::class);
+        $notifications->shouldNotReceive('notify');
+
+        $this->app->instance(PaymentGatewayInterface::class, $gateway);
+        $this->app->instance(SupabaseData::class, $db);
+        $this->app->instance(NotificationService::class, $notifications);
+
+        $this->postJson(route('payments.paystack.webhook'), [
+            'event' => 'charge.success',
+            'data' => ['reference' => $reference],
+        ], ['x-paystack-signature' => 'test-signature'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Payment could not be verified.');
+    }
+
+    public function test_successful_provider_response_with_wrong_amount_is_not_confirmed(): void
+    {
+        $reference = 'paystack-reference-wrong-amount-1003';
+        $gateway = Mockery::mock(PaymentGatewayInterface::class);
+        $gateway->shouldReceive('validWebhookSignature')->once()->andReturn(true);
+        $gateway->shouldReceive('verify')->once()->with($reference)->andReturn([
+            'status' => 'success',
+            'currency' => 'NGN',
+            'amount' => 149999,
+            'reference' => $reference,
+        ]);
+
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('adminSelect')->once()->with('orders', Mockery::on(
+            fn (array $query) => ($query['select'] ?? null) === 'id'
+                && ($query['payment_reference'] ?? null) === 'eq.'.$reference
+        ))->andReturn([['id' => self::ORDER_ID]]);
+        $db->shouldReceive('adminSelect')->once()->with('orders', Mockery::on(
+            fn (array $query) => ($query['select'] ?? null) === 'id,customer_id,order_number,total,payment_status,payment_reference'
+                && ($query['payment_reference'] ?? null) === 'eq.'.$reference
+        ))->andReturn([[
+            'id' => self::ORDER_ID,
+            'customer_id' => self::CUSTOMER_ID,
+            'order_number' => 'VY-1003',
+            'total' => '1500.00',
+            'payment_status' => 'pending',
+            'payment_reference' => $reference,
+        ]]);
+        $db->shouldNotReceive('adminUpdate');
+        $db->shouldNotReceive('adminRpc');
+
+        $notifications = Mockery::mock(NotificationService::class);
+        $notifications->shouldNotReceive('notify');
+
+        $this->app->instance(PaymentGatewayInterface::class, $gateway);
+        $this->app->instance(SupabaseData::class, $db);
+        $this->app->instance(NotificationService::class, $notifications);
+
+        $this->postJson(route('payments.paystack.webhook'), [
+            'event' => 'charge.success',
+            'data' => ['reference' => $reference],
+        ], ['x-paystack-signature' => 'test-signature'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', 'Payment could not be verified.');
+    }
 }

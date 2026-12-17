@@ -1,6 +1,7 @@
 @extends('layout')
 @section('title','Supplier studio — Veyora Market')
 @section('content')
+@if($reviewsUnavailable)<p role="status" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Seller review information is temporarily unavailable because the reviews database table is not ready. Your store and order information is still available.</p>@endif
 <section class="workspace-hero supplier-workspace-hero"><div><p class="eyebrow">VEYORA / SUPPLIER SPACE</p><h1>Make your store<br><em>stand out.</em></h1><p>Keep your catalogue clear, your business profile complete and your orders moving.</p></div><a href="{{ route('supplier.products.create') }}" class="button-primary">＋ Add a product</a></section>
 <section class="seller-fulfilment-stats">
     <article><small>YOUR ORDERS</small><strong>{{ $stats['orders'] }}</strong><span>Orders containing your products</span></article>

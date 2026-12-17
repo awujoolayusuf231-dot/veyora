@@ -2,6 +2,7 @@
 @section('title','Order '.$order['order_number'])
 @section('content')
 <div class="mx-auto max-w-3xl space-y-5">
+    @if($reviewsUnavailable)<p role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Review information is temporarily unavailable. Your order and payment details are unaffected.</p>@endif
     <section class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div><p class="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">Order confirmation</p><h1 class="mt-2 text-2xl font-black sm:text-3xl">{{ $order['order_number'] }}</h1><p class="mt-1 text-sm text-slate-500">Placed {{ \Illuminate\Support\Carbon::parse($order['created_at'])->format('d M Y, H:i') }}</p></div>
@@ -72,7 +73,7 @@
         @endforelse
     </section>
 
-    @if(($order['payment_status'] ?? '') === 'paid' && ($order['status'] ?? '') === 'delivered')
+    @if(!$reviewsUnavailable && ($order['payment_status'] ?? '') === 'paid' && ($order['status'] ?? '') === 'delivered')
     <section class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
         <div><p class="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">Verified delivery feedback</p><h2 class="mt-1 text-2xl font-black">Review your sellers</h2><p class="mt-2 text-sm text-slate-500">Only participants in this delivered order can leave feedback. Your registered name will be shown with your review.</p></div>
         <div class="mt-5 space-y-4">
@@ -105,6 +106,8 @@
         </div>
     </section>
     @endif
+
+    @if($cjFulfilmentsUnavailable)<p role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">International supplier tracking information is temporarily unavailable. Other order details remain available.</p>@endif
 
     <section class="rounded-3xl bg-slate-900 p-6 text-white sm:p-7"><p class="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">Delivery address</p><p class="mt-2 font-bold">{{ $order['shipping_name'] }} · {{ $order['shipping_phone'] }}</p><p class="mt-1 text-sm text-slate-300">{{ $order['shipping_address'] }}, {{ $order['shipping_city'] }}, {{ $order['shipping_state'] }}@if(!empty($order['shipping_postal_code'])) {{ $order['shipping_postal_code'] }}@endif, {{ $order['shipping_country'] ?? 'Nigeria' }}</p><a href="{{ route('products.index') }}" class="mt-5 inline-block font-bold text-emerald-300">Continue shopping →</a></section>
 </div>

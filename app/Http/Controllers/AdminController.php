@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\SupabaseData;
 use App\Services\CJdropshipping;
 use App\Services\NotificationService;
+use App\Services\SupabaseApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -599,6 +600,11 @@ class AdminController extends Controller
             }
 
             return back()->with('status', $statusMessage);
-        } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
+        } catch (SupabaseApiException $exception) {
+            $message = $exception->isMissingColumn('orders')
+                ? 'Delivery assignment is unavailable until the required database changes are applied.'
+                : 'The order update could not be saved. Please try again or contact support.';
+            return back()->withErrors(['admin'=>$message]);
+        } catch (RuntimeException $e) { return back()->withErrors(['admin'=>'The order update could not be saved. Please try again or contact support.']); }
     }
 }
