@@ -1,4 +1,4 @@
-import './veyora-interactions.css';
+import '../css/veyora-interactions.css';
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
