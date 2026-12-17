@@ -37,7 +37,38 @@ class ManualDeliveryAssignmentTest extends TestCase
         $this->app->instance(SupabaseData::class, $db);
 
         $notifications = Mockery::mock(NotificationService::class);
-        $notifications->shouldReceive('notify')->once();
+        $notifications->shouldReceive('notify')
+            ->once()
+            ->with(
+                '22222222-2222-4222-8222-222222222222',
+                'Order is being prepared',
+                'Your order is now being prepared. Order ORD-DELIVERY.',
+                'order',
+                route('orders.show', $orderId),
+                'order-status:'.$orderId.'::processing'
+            )
+            ->andReturn(['in_app' => ['status' => 'created']]);
+        $notifications->shouldReceive('notify')
+            ->once()
+            ->withArgs(function (
+                string $userId,
+                string $title,
+                string $message,
+                string $type,
+                string $actionUrl,
+                string $eventKey
+            ) use ($orderId): bool {
+                return $userId === '22222222-2222-4222-8222-222222222222'
+                    && $title === 'Delivery partner and fee update · ORD-DELIVERY'
+                    && str_contains($message, 'Logistics: Local Courier.')
+                    && str_contains($message, 'Assigned contact: Driver One.')
+                    && str_contains($message, 'Phone: 08000000000.')
+                    && str_contains($message, 'NGN 1,250.00.')
+                    && $type === 'shipping'
+                    && $actionUrl === route('orders.show', $orderId)
+                    && str_starts_with($eventKey, 'delivery-assignment:'.$orderId.':');
+            })
+            ->andReturn(['in_app' => ['status' => 'created']]);
         $this->app->instance(NotificationService::class, $notifications);
 
         $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)

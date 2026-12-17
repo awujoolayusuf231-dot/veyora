@@ -77,21 +77,22 @@ class PaystackController extends Controller
         $rows = $db->adminSelect('orders', ['select'=>'id,customer_id,order_number,total,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
         $order = $rows[0] ?? null;
         if (!$order) throw new RuntimeException('We could not find an order for this payment reference.');
-        if (($order['payment_status'] ?? '') === 'paid') return;
+        if (($order['payment_status'] ?? '') !== 'paid') {
+            $transaction = $paystack->verify($reference);
+            $expectedKobo = (int) round(((float)$order['total']) * 100);
+            $verified = ($transaction['status'] ?? '') === 'success'
+                && strtoupper((string)($transaction['currency'] ?? '')) === 'NGN'
+                && (int)($transaction['amount'] ?? 0) === $expectedKobo
+                && (string)($transaction['reference'] ?? '') === $reference;
+            if (!$verified) {
+                if (($transaction['status'] ?? '') === 'failed') $db->adminUpdate('orders', ['id'=>'eq.'.$order['id']], ['payment_status'=>'failed']);
+                throw new RuntimeException('Paystack has not confirmed this payment as successful. The order remains unpaid.');
+            }
 
-        $transaction = $paystack->verify($reference);
-        $expectedKobo = (int) round(((float)$order['total']) * 100);
-        $verified = ($transaction['status'] ?? '') === 'success'
-            && strtoupper((string)($transaction['currency'] ?? '')) === 'NGN'
-            && (int)($transaction['amount'] ?? 0) === $expectedKobo
-            && (string)($transaction['reference'] ?? '') === $reference;
-        if (!$verified) {
-            if (($transaction['status'] ?? '') === 'failed') $db->adminUpdate('orders', ['id'=>'eq.'.$order['id']], ['payment_status'=>'failed']);
-            throw new RuntimeException('Paystack has not confirmed this payment as successful. The order remains unpaid.');
+            $result = $db->adminRpc('confirm_paid_order_and_deduct_stock', ['p_order_id'=>$order['id']]);
+            if (($result['success'] ?? false) !== true) throw new RuntimeException('Payment was verified, but inventory confirmation needs administrator review.');
         }
 
-        $result = $db->adminRpc('confirm_paid_order_and_deduct_stock', ['p_order_id'=>$order['id']]);
-        if (($result['success'] ?? false) !== true) throw new RuntimeException('Payment was verified, but inventory confirmation needs administrator review.');
         app(\App\Services\NotificationService::class)->notify((string)$order['customer_id'], 'Payment confirmed', 'Your payment for order '.$order['order_number'].' has been confirmed. We will keep you updated as it is prepared and shipped.', 'payment', route('orders.show', $order['id']), 'order-paid:'.$order['id']);
         try {
             $sellerItems = $db->adminSelect('order_items', ['select'=>'supplier_id','order_id'=>'eq.'.$order['id']]);

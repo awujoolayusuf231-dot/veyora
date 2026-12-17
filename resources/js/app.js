@@ -9,83 +9,6 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     });
 }
 
-document.addEventListener('DOMContentLoaded', () => {
-    const pushButton = document.getElementById('veyora-push-enable');
-    const emailButton = document.getElementById('veyora-email-enable');
-    const showDeliveryUnavailable = () => {
-        const status = document.getElementById('veyora-push-status');
-        if (status) status.textContent = 'External notification delivery is unavailable on this site.';
-    };
-
-    if (pushButton) {
-        pushButton.addEventListener('click', async () => {
-            if (!window.OneSignalDeferred) {
-                showDeliveryUnavailable();
-                return;
-            }
-            window.OneSignalDeferred.push(async (OneSignal) => {
-                await OneSignal.Notifications.requestPermission();
-                if ('Notification' in window && Notification.permission === 'granted') {
-                    const token = document.querySelector('meta[name="csrf-token"]')?.content;
-                    await fetch('/notifications/push-permission', {method:'POST',headers:{'Content-Type':'application/json','X-CSRF-TOKEN':token,'Accept':'application/json'},body:JSON.stringify({granted:true})});
-                    const pref = document.querySelector('#veyora-notification-preferences input[name="push_enabled"]');
-                    if (pref) pref.checked = true;
-                    document.getElementById('veyora-notification-preferences')?.requestSubmit();
-                }
-            });
-        });
-    }
-
-    const preferencesForm = document.getElementById('veyora-notification-preferences');
-    if (preferencesForm) {
-        preferencesForm.addEventListener('submit', async (event) => {
-            const emailPreference = preferencesForm.querySelector('input[name="email_enabled"]');
-            if (!emailPreference?.checked || preferencesForm.dataset.emailLinked === 'true') return;
-            event.preventDefault();
-            const email = emailButton?.dataset.email;
-            if (!window.OneSignalDeferred || !email) {
-                const status = document.getElementById('veyora-push-status');
-                if (status) status.textContent = window.OneSignalDeferred
-                    ? 'Email subscription is not ready. Please refresh and try again.'
-                    : 'External notification delivery is unavailable on this site.';
-                return;
-            }
-            try {
-                await new Promise((resolve, reject) => window.OneSignalDeferred.push(async (OneSignal) => {
-                    try { await OneSignal.User.addEmail(email); resolve(); } catch (error) { reject(error); }
-                }));
-                preferencesForm.dataset.emailLinked = 'true';
-                preferencesForm.requestSubmit();
-            } catch (error) {
-                console.error('Veyora email subscription failed:', error);
-                const status = document.getElementById('veyora-push-status');
-                if (status) status.textContent = 'Email subscription could not be confirmed. Please try again.';
-            }
-        });
-    }
-
-    if (emailButton) {
-        emailButton.addEventListener('click', async () => {
-            if (!window.OneSignalDeferred) {
-                showDeliveryUnavailable();
-                return;
-            }
-            window.OneSignalDeferred.push(async (OneSignal) => {
-                const email = emailButton.dataset.email;
-                if (!email) return;
-                await OneSignal.User.addEmail(email);
-                emailButton.textContent = 'Email updates enabled';
-                const preferencesForm = document.getElementById('veyora-notification-preferences');
-                if (preferencesForm) preferencesForm.dataset.emailLinked = 'true';
-                const pref = document.querySelector('#veyora-notification-preferences input[name="email_enabled"]');
-                if (pref) pref.checked = true;
-                document.getElementById('veyora-notification-preferences')?.requestSubmit();
-                emailButton.disabled = true;
-            });
-        });
-    }
-});
-
 // Native install prompt; browsers decide when installation is available.
 let deferredInstallPrompt = null;
 const installButton = document.getElementById('veyora-install-app');
@@ -138,15 +61,27 @@ document.querySelectorAll('form.js-onesignal-logout').forEach((form) => {
 });
 
 
-// Send an end-to-end notification test from the signed-in account.
+// Report each notification test channel independently; provider acceptance is not delivery confirmation.
 document.addEventListener('DOMContentLoaded', () => {
     const button = document.getElementById('veyora-test-notification');
     const output = document.getElementById('veyora-test-result');
     if (!button || !output) return;
+    const describe = (channel, kind) => {
+        if (!channel || typeof channel !== 'object') return `${kind}: not tested`;
+        const status = channel.status || 'failed';
+        const detail = channel.message ? ` — ${channel.message}` : '';
+        if (status === 'verified') return `${kind}: verified${detail}`;
+        if (status === 'accepted') return `${kind}: provider accepted; receipt unconfirmed${detail}`;
+        if (status === 'accepted_no_recipients') return `${kind}: provider accepted, zero recipients reported; receipt unconfirmed${detail}`;
+        if (status === 'disabled') return `${kind}: disabled${detail}`;
+        if (status === 'skipped' || status === 'duplicate') return `${kind}: ${status}${detail}`;
+        return `${kind}: failed${detail}`;
+    };
+
     button.addEventListener('click', async () => {
         button.disabled = true;
         button.textContent = 'Sending…';
-        output.textContent = 'Sending a test alert to your Veyora inbox and enabled channels…';
+        output.textContent = 'Testing in-app access and enabled external channels…';
         try {
             const response = await fetch(button.dataset.url, {
                 method: 'POST',
@@ -157,19 +92,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             });
             const result = await response.json();
-            if (!response.ok || !result.success) throw new Error(result.message || 'The test notification could not be sent.');
             const channels = result.channels || {};
-            const delivered = ['push','email'].filter(channel => channels[channel] === true);
-            const failed = ['push','email'].filter(channel => channels[channel] === false);
-            let message = '✓ Test notification saved to your Veyora inbox.';
-            if (delivered.length) message += ' Provider accepted: ' + delivered.join(' and ') + '.';
-            if (failed.length) message += ' Delivery not accepted for: ' + failed.join(' and ') + '. Check permission and channel setup.';
-            if (channels.push === null && channels.email === null) message += ' Enable email or browser alerts to test external delivery.';
-            output.textContent = message;
-            if ('Notification' in window && Notification.permission === 'granted') {
-                try { new Notification('Veyora notification test', { body: 'Your browser can display Veyora alerts.', icon: '/images/veyora-market-logo.png' }); } catch (error) { console.warn('Local notification preview unavailable:', error); }
-            }
-            window.setTimeout(() => window.location.reload(), 1600);
+            output.textContent = [
+                result.message || 'Notification test finished.',
+                describe(channels.in_app, 'In-app'),
+                describe(channels.push, 'Browser push'),
+                describe(channels.email, 'Email')
+            ].join(' ');
         } catch (error) {
             console.error('Veyora test notification failed:', error);
             output.textContent = error.message || 'Could not send the test. Please refresh and try again.';
@@ -303,7 +232,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const loadSummary = async (menu, force = false) => {
         if (!force && cachedSummary) {
-            updateBadges(cachedSummary.unread_count);
+            if (Number.isSafeInteger(cachedSummary.unread_count)) updateBadges(cachedSummary.unread_count);
             renderNotifications(menu, cachedSummary.notifications);
             return cachedSummary;
         }
@@ -329,7 +258,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 throw new Error(result.message || 'Notifications could not be loaded.');
             }
             cachedSummary = result;
-            updateBadges(result.unread_count);
+            if (Number.isSafeInteger(result.unread_count)) updateBadges(result.unread_count);
             return result;
         })();
 
