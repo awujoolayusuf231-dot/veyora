@@ -3,30 +3,6 @@ import '../css/veyora-interactions.css';
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Show the brand welcome once per browser tab/session, including PWA launches.
-    const splash = document.getElementById('veyora-splash');
-    let shouldShowSplash = false;
-    try {
-        shouldShowSplash = !sessionStorage.getItem('veyora:splash:seen');
-        if (shouldShowSplash) sessionStorage.setItem('veyora:splash:seen', '1');
-    } catch (_) {
-        shouldShowSplash = false;
-    }
-
-    if (splash && shouldShowSplash) {
-        document.documentElement.classList.add('veyora-splash-active');
-        splash.setAttribute('aria-hidden', 'false');
-        window.setTimeout(() => {
-            splash.classList.add('is-leaving');
-            window.setTimeout(() => {
-                splash.remove();
-                document.documentElement.classList.remove('veyora-splash-active');
-            }, reducedMotion ? 0 : 480);
-        }, reducedMotion ? 500 : 1850);
-    } else if (splash) {
-        splash.remove();
-    }
-
     const progress = document.getElementById('veyora-navigation-progress');
     let navigationStarted = false;
     const startNavigation = () => {
