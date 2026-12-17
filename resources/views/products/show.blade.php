@@ -27,6 +27,29 @@
         <p class="mt-4 text-2xl font-black sm:mt-5 sm:text-3xl">{{ $displayPrice['symbol'] }}{{ number_format($displayPrice['amount'],2) }}</p>
         @if($displayPrice['converted'])<p class="mt-1 text-xs text-slate-500">Approximate display price only. Checkout, shipping, order amounts, and Paystack payments remain NGN-only.</p>@endif
         <p class="mt-5 leading-7 text-slate-600">{{ $product['description'] ?: 'Product details will be provided by the seller.' }}</p>
+        @if(!empty($sellerProfile))
+        <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div><p class="text-xs font-bold uppercase tracking-wide text-slate-400">Seller</p><h2 class="mt-1 font-extrabold">{{ $sellerProfile['business_name'] }}</h2></div>
+                @if(count($sellerReviews))
+                    <div class="text-right"><p class="text-lg font-black text-slate-900">{{ number_format($sellerRatingAverage,1) }} <span class="text-amber-500">★</span></p><p class="text-xs text-slate-500">{{ count($sellerReviews) }} verified buyer review(s)</p></div>
+                @else
+                    <p class="text-xs text-slate-500">No verified seller reviews yet</p>
+                @endif
+            </div>
+            @if(count($sellerReviews))
+                <div class="mt-3 space-y-3 border-t border-slate-100 pt-3">
+                    @foreach(array_slice($sellerReviews,0,3) as $sellerReview)
+                    <article>
+                        <div class="flex items-center justify-between gap-3"><p class="text-sm font-bold">{{ $sellerReview['reviewer_name'] }}</p><span class="text-sm tracking-wide text-amber-500">{{ str_repeat('★',(int)$sellerReview['rating']) }}<span class="text-slate-300">{{ str_repeat('☆',5-(int)$sellerReview['rating']) }}</span></span></div>
+                        @if(!empty($sellerReview['review']))<p class="mt-1 text-sm leading-5 text-slate-600">{{ $sellerReview['review'] }}</p>@endif
+                    </article>
+                    @endforeach
+                </div>
+            @endif
+            <p class="mt-3 text-[11px] text-slate-400">Reviews are submitted by buyers with paid, successfully delivered orders.</p>
+        </section>
+        @endif
         <div class="mt-6 grid gap-3 rounded-2xl bg-white p-4 text-sm sm:grid-cols-2"><div><span class="block text-xs font-bold uppercase tracking-wide text-slate-400">Ships from</span><b class="mt-1 block">{{ $product['origin_country'] ?? 'Supplier location pending' }}</b></div><div><span class="block text-xs font-bold uppercase tracking-wide text-slate-400">Delivery information</span><b class="mt-1 block">{{ $product['shipping_info'] ?? 'Confirm delivery estimate at checkout' }}</b></div></div>
         <p class="mt-5 text-sm font-semibold {{ $product['stock_quantity']>0?'text-emerald-700':'text-red-600' }}">{{ $product['stock_quantity']>0 ? $product['stock_quantity'].' available' : 'Currently unavailable' }}</p>
         @if($product['stock_quantity']>0)
