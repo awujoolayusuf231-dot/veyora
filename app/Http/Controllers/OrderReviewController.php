@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\NotificationService;
+use App\Services\SupabaseApiException;
 use App\Services\SupabaseData;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
@@ -37,6 +38,12 @@ class OrderReviewController extends Controller
                 'A buyer has reviewed your store after a successful delivery.',
                 route('supplier.orders')
             );
+        } catch (SupabaseApiException $exception) {
+            return back()->withErrors([
+                'review' => $exception->isMissingTable('order_reviews')
+                    ? 'Reviews are temporarily unavailable while the database is being updated. Please try again later.'
+                    : 'We could not verify this order for a review. Please try again later.',
+            ]);
         } catch (RuntimeException $e) {
             return back()->withErrors(['review'=>$e->getMessage()]);
         }
@@ -67,6 +74,12 @@ class OrderReviewController extends Controller
                 'A seller has reviewed you after a successful delivery.',
                 route('account')
             );
+        } catch (SupabaseApiException $exception) {
+            return back()->withErrors([
+                'review' => $exception->isMissingTable('order_reviews')
+                    ? 'Reviews are temporarily unavailable while the database is being updated. Please try again later.'
+                    : 'We could not verify this order for a review. Please try again later.',
+            ]);
         } catch (RuntimeException $e) {
             return back()->withErrors(['review'=>$e->getMessage()]);
         }

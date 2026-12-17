@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\SupabaseData;
+use App\Services\SupabaseApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -23,10 +24,19 @@ class SupplierOrderController extends Controller
             $orders = $db->select('orders', ['select'=>'id,status,payment_status','id'=>$in,'order'=>'created_at.desc'], $token);
             $shipments = $db->select('shipments', ['select'=>'id,status','supplier_id'=>'eq.'.$uid,'order_id'=>$in], $token);
         }
-        $receivedReviews = $db->adminSelect('order_reviews', [
-            'select'=>'id,order_id,reviewer_name,rating,review,created_at',
-            'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
-        ]);
+        $reviewsUnavailable = false;
+        try {
+            $receivedReviews = $db->adminSelect('order_reviews', [
+                'select'=>'id,order_id,reviewer_name,rating,review,created_at',
+                'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
+            ]);
+        } catch (SupabaseApiException $exception) {
+            if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
+                throw $exception;
+            }
+            $receivedReviews = [];
+            $reviewsUnavailable = true;
+        }
         $ratingAverage = $receivedReviews ? round(array_sum(array_map(fn($review)=>(int)$review['rating'],$receivedReviews))/count($receivedReviews),1) : 0;
         $stats = [
             'orders'=>count($orders),
@@ -37,7 +47,7 @@ class SupplierOrderController extends Controller
             'rating_average'=>$ratingAverage,
             'rating_count'=>count($receivedReviews),
         ];
-        return view('supplier.dashboard', compact('stats'));
+        return view('supplier.dashboard', compact('stats', 'reviewsUnavailable'));
     }
 
     public function index(SupabaseData $db): View
@@ -63,19 +73,29 @@ class SupplierOrderController extends Controller
             $buyerProfiles = $db->adminSelect('profiles', ['select'=>'id,full_name','id'=>'in.('.implode(',', $buyerIds).')','limit'=>500]);
             foreach ($buyerProfiles as $profile) $buyerNames[$profile['id']] = $profile['full_name'] ?: 'Veyora buyer';
         }
-        $receivedReviews = $db->adminSelect('order_reviews', [
-            'select'=>'id,order_id,reviewer_name,rating,review,created_at',
-            'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
-        ]);
-        $sellerReviews = $db->adminSelect('order_reviews', [
-            'select'=>'id,order_id,reviewer_id,reviewee_id,rating,review,created_at',
-            'reviewer_id'=>'eq.'.$uid,'reviewer_role'=>'eq.seller','order'=>'created_at.desc','limit'=>500,
-        ]);
+        $reviewsUnavailable = false;
+        try {
+            $receivedReviews = $db->adminSelect('order_reviews', [
+                'select'=>'id,order_id,reviewer_name,rating,review,created_at',
+                'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
+            ]);
+            $sellerReviews = $db->adminSelect('order_reviews', [
+                'select'=>'id,order_id,reviewer_id,reviewee_id,rating,review,created_at',
+                'reviewer_id'=>'eq.'.$uid,'reviewer_role'=>'eq.seller','order'=>'created_at.desc','limit'=>500,
+            ]);
+        } catch (SupabaseApiException $exception) {
+            if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
+                throw $exception;
+            }
+            $receivedReviews = [];
+            $sellerReviews = [];
+            $reviewsUnavailable = true;
+        }
         $sellerReviewByOrder = [];
         foreach ($sellerReviews as $review) $sellerReviewByOrder[$review['order_id']] = $review;
         $receivedReviewsByOrder = [];
         foreach ($receivedReviews as $review) $receivedReviewsByOrder[$review['order_id']] = $review;
-        return view('supplier.orders', compact('orders','itemsByOrder','shipmentsByOrder','buyerNames','sellerReviewByOrder','receivedReviewsByOrder'));
+        return view('supplier.orders', compact('orders','itemsByOrder','shipmentsByOrder','buyerNames','sellerReviewByOrder','receivedReviewsByOrder','reviewsUnavailable'));
     }
 
     public function updateShipment(Request $request, string $id, SupabaseData $db): RedirectResponse

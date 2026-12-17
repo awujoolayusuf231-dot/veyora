@@ -10,7 +10,7 @@ use RuntimeException;
 
 class PaystackController extends Controller
 {
-    public function callback(Request $request, PaymentGatewayInterface $paystack, SupabaseData $db): RedirectResponse
+    public function callback(Request $request, SupabaseData $db): RedirectResponse
     {
         $reference = (string) ($request->query('reference') ?: $request->query('trxref', ''));
         if ($reference === '') return redirect()->route('account')->withErrors(['payment'=>'We could not identify this payment.']);
@@ -27,7 +27,7 @@ class PaystackController extends Controller
                 return redirect()->route('login')->with('status','Subscription payment confirmed. Sign in to manage your membership.');
             }
 
-            $this->verifyAndUpdate($reference, $paystack, $db);
+            $this->verifyAndUpdate($reference, $db);
             $rows = $db->adminSelect('orders', ['select'=>'id,customer_id,payment_status,order_number','payment_reference'=>'eq.'.$reference,'limit'=>1]);
             $order = $rows[0] ?? null;
             if (!$order || ($order['payment_status'] ?? '') !== 'paid') return redirect()->route('account')->withErrors(['payment'=>'Payment confirmation is still processing.']);
@@ -42,8 +42,19 @@ class PaystackController extends Controller
         }
     }
 
-    public function webhook(Request $request, PaymentGatewayInterface $paystack, SupabaseData $db): JsonResponse
+    public function webhook(Request $request, SupabaseData $db): JsonResponse
     {
+        try {
+            $paystack = app(PaymentGatewayInterface::class);
+        } catch (\Throwable $e) {
+            report($e);
+            return response()->json(['message'=>'Payment verification is temporarily unavailable.'], 503);
+        }
+
+        if ((string) config('paystack.secret_key') === '') {
+            return response()->json(['message'=>'Payment verification is temporarily unavailable.'], 503);
+        }
+
         if (!$paystack->validWebhookSignature($request->getContent(), $request->header('x-paystack-signature'))) return response()->json(['message'=>'Invalid signature.'], 401);
         $event = $request->json()->all();
         $eventName = (string)($event['event'] ?? '');
@@ -67,17 +78,18 @@ class PaystackController extends Controller
         try {
             $orders = $db->adminSelect('orders', ['select'=>'id','payment_reference'=>'eq.'.$reference,'limit'=>1]);
             if (!$orders) app(SellerSubscriptionController::class)->completeInitialPayment($reference, $db, app(\App\Services\Paystack::class));
-            else $this->verifyAndUpdate($reference, $paystack, $db);
+            else $this->verifyAndUpdate($reference, $db, $paystack);
             return response()->json(['received'=>true]);
         } catch (\Throwable $e) { report($e); return response()->json(['message'=>'Payment could not be verified.'], 422); }
     }
 
-    private function verifyAndUpdate(string $reference, PaymentGatewayInterface $paystack, SupabaseData $db): void
+    private function verifyAndUpdate(string $reference, SupabaseData $db, ?PaymentGatewayInterface $paystack = null): void
     {
         $rows = $db->adminSelect('orders', ['select'=>'id,customer_id,order_number,total,payment_status,payment_reference','payment_reference'=>'eq.'.$reference,'limit'=>1]);
         $order = $rows[0] ?? null;
         if (!$order) throw new RuntimeException('We could not find an order for this payment reference.');
         if (($order['payment_status'] ?? '') !== 'paid') {
+            $paystack ??= app(PaymentGatewayInterface::class);
             $transaction = $paystack->verify($reference);
             $expectedKobo = (int) round(((float)$order['total']) * 100);
             $verified = ($transaction['status'] ?? '') === 'success'

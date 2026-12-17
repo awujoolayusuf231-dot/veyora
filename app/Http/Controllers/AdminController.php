@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Services\SupabaseData;
 use App\Services\CJdropshipping;
 use App\Services\NotificationService;
+use App\Services\SupabaseApiException;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -272,11 +273,20 @@ class AdminController extends Controller
         $orders = $db->select('orders', ['select'=>'*','order'=>'created_at.desc','limit'=>200], $this->token());
         $items = $db->select('order_items', ['select'=>'id,order_id,product_name,quantity,supplier_id,source_provider,supplier_variant_id,source_origin_country_code','limit'=>1000], $this->token());
         $shipments = $db->select('shipments', ['select'=>'id,order_id,supplier_id,carrier,tracking_number,status','limit'=>1000], $this->token());
-        $cjOrders = $db->adminSelect('cj_fulfillment_orders', ['select'=>'*','order'=>'created_at.desc','limit'=>1000]);
+        $cjOrdersUnavailable = false;
+        try {
+            $cjOrders = $db->adminSelect('cj_fulfillment_orders', ['select'=>'*','order'=>'created_at.desc','limit'=>1000]);
+        } catch (SupabaseApiException $exception) {
+            if (! $exception->isMissingTable('cj_fulfillment_orders')) {
+                throw $exception;
+            }
+            $cjOrders = [];
+            $cjOrdersUnavailable = true;
+        }
         $itemsByOrder = []; foreach ($items as $item) $itemsByOrder[$item['order_id']][] = $item;
         $shipmentsByOrder = []; foreach ($shipments as $shipment) $shipmentsByOrder[$shipment['order_id']][] = $shipment;
         $cjOrdersByOrder = []; foreach ($cjOrders as $cjOrder) $cjOrdersByOrder[$cjOrder['order_id']][] = $cjOrder;
-        return view('admin.orders', compact('orders','itemsByOrder','shipmentsByOrder','cjOrdersByOrder'));
+        return view('admin.orders', compact('orders','itemsByOrder','shipmentsByOrder','cjOrdersByOrder','cjOrdersUnavailable'));
     }
 
     public function inventoryIssues(SupabaseData $db): View
@@ -467,7 +477,10 @@ class AdminController extends Controller
             if (!$claimed) return back()->withErrors(['cj'=>'Another request has already started this supplier payment. Refresh the order status before continuing.']);
             $paymentStarted = true;
             $cj->payBalance((string)$row['cj_shipment_order_id']);
-            $db->adminUpdate('cj_fulfillment_orders', ['id'=>'eq.'.$cjOrderId], ['status'=>'paid','paid_at'=>now()->toIso8601String(),'updated_at'=>now()->toIso8601String(),'last_error'=>null]);
+            $paidRows = $db->adminUpdate('cj_fulfillment_orders', ['id'=>'eq.'.$cjOrderId], ['status'=>'paid','paid_at'=>now()->toIso8601String(),'updated_at'=>now()->toIso8601String(),'last_error'=>null]);
+            if (!$paidRows) {
+                throw new RuntimeException('CJ accepted the supplier payment, but Veyora could not record the paid status.');
+            }
             return back()->with('status','CJ supplier payment submitted successfully.');
         } catch (\Throwable $e) {
             report($e);
@@ -475,7 +488,12 @@ class AdminController extends Controller
                 try { $db->adminUpdate('cj_fulfillment_orders', ['id'=>'eq.'.$cjOrderId], ['status'=>'payment_unknown','last_error'=>mb_substr($e->getMessage(),0,1000),'updated_at'=>now()->toIso8601String()]); } catch (\Throwable $ignored) { report($ignored); }
                 return back()->withErrors(['cj'=>'CJ payment response was uncertain. Veyora has blocked another payment attempt. Use “Check CJ payment status” before taking any further action.']);
             }
-            return back()->withErrors(['cj'=>$e->getMessage()]);
+            $message = $e instanceof SupabaseApiException
+                && $e->resource === 'cj_fulfillment_orders'
+                && $e->supabaseCode === '23514'
+                    ? 'The CJ payment status constraint is outdated. Apply the CJ payment reconciliation SQL before retrying. No supplier payment was submitted.'
+                    : $e->getMessage();
+            return back()->withErrors(['cj'=>$message]);
         }
     }
 
@@ -599,6 +617,11 @@ class AdminController extends Controller
             }
 
             return back()->with('status', $statusMessage);
-        } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
+        } catch (SupabaseApiException $exception) {
+            $message = $exception->isMissingColumn('orders')
+                ? 'Delivery assignment is unavailable until the required database changes are applied.'
+                : 'The order update could not be saved. Please try again or contact support.';
+            return back()->withErrors(['admin'=>$message]);
+        } catch (RuntimeException $e) { return back()->withErrors(['admin'=>'The order update could not be saved. Please try again or contact support.']); }
     }
 }

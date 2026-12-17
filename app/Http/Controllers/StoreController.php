@@ -6,6 +6,7 @@ use App\Services\CJdropshipping;
 use App\Services\CurrencyRates;
 use App\Services\Payments\PaymentGatewayInterface;
 use App\Services\SupabaseData;
+use App\Services\SupabaseApiException;
 use App\Services\ShippingQuote;
 use App\Services\CheckoutOrderMatcher;
 use Illuminate\Http\Request;
@@ -51,22 +52,30 @@ class StoreController extends Controller
         $product['gallery_images'] = array_values(array_unique(array_filter(array_merge([$product['image_url'] ?? null], $gallery))));
         $sellerReviews = [];
         $sellerRatingAverage = 0;
+        $reviewsUnavailable = false;
         $sellerProfile = null;
         $supplierId = (string)($product['supplier_id'] ?? '');
         if ($supplierId !== '') {
-            $sellerReviews = $db->adminSelect('order_reviews', [
-                'select'=>'id,reviewer_name,rating,review,created_at',
-                'reviewee_id'=>'eq.'.$supplierId,
-                'reviewer_role'=>'eq.buyer',
-                'reviewee_role'=>'eq.seller',
-                'order'=>'created_at.desc',
-                'limit'=>12,
-            ]);
+            try {
+                $sellerReviews = $db->adminSelect('order_reviews', [
+                    'select'=>'id,reviewer_name,rating,review,created_at',
+                    'reviewee_id'=>'eq.'.$supplierId,
+                    'reviewer_role'=>'eq.buyer',
+                    'reviewee_role'=>'eq.seller',
+                    'order'=>'created_at.desc',
+                    'limit'=>12,
+                ]);
+            } catch (SupabaseApiException $exception) {
+                if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
+                    throw $exception;
+                }
+                $reviewsUnavailable = true;
+            }
             if ($sellerReviews) $sellerRatingAverage = round(array_sum(array_map(fn($r)=>(int)$r['rating'],$sellerReviews)) / count($sellerReviews), 1);
             $profiles = $db->adminSelect('supplier_profiles', ['select'=>'id,business_name','id'=>'eq.'.$supplierId,'limit'=>1]);
             $sellerProfile = $profiles[0] ?? null;
         }
-        return view('products.show', compact('product','sellerReviews','sellerRatingAverage','sellerProfile'));
+        return view('products.show', compact('product','sellerReviews','sellerRatingAverage','sellerProfile','reviewsUnavailable'));
     }
 
     public function addToCart(Request $request, string $id, SupabaseData $db): RedirectResponse
@@ -531,15 +540,33 @@ class StoreController extends Controller
         abort_unless($orders, 404);
         $items = $db->select('order_items', ['select'=>'*','order_id'=>'eq.'.$id], $token);
         $shipments = $db->select('shipments', ['select'=>'id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,estimated_delivery_at,updated_at','order_id'=>'eq.'.$id,'order'=>'created_at.asc'], $token);
-        $cjFulfilments = $db->select('cj_fulfillment_orders', ['select'=>'order_id,origin_country_code,logistic_name,cj_order_id,status,tracking_number,tracking_provider,tracking_url,cj_order_status,last_synced_at','order_id'=>'eq.'.$id,'order'=>'origin_country_code.asc'], $token);
+        $cjFulfilmentsUnavailable = false;
+        try {
+            $cjFulfilments = $db->select('cj_fulfillment_orders', ['select'=>'order_id,origin_country_code,logistic_name,cj_order_id,status,tracking_number,tracking_provider,tracking_url,cj_order_status,last_synced_at','order_id'=>'eq.'.$id,'order'=>'origin_country_code.asc'], $token);
+        } catch (SupabaseApiException $exception) {
+            if (! $exception->isMissingTable('cj_fulfillment_orders') && ! $exception->isMissingColumn('cj_fulfillment_orders')) {
+                throw $exception;
+            }
+            $cjFulfilments = [];
+            $cjFulfilmentsUnavailable = true;
+        }
         $order = $orders[0];
         $supplierIds = array_values(array_unique(array_filter(array_column($items, 'supplier_id'))));
         $sellerReviewTargets = [];
-        $orderReviews = $db->adminSelect('order_reviews', [
-            'select'=>'id,order_id,reviewer_id,reviewee_id,reviewer_role,reviewee_role,reviewer_name,rating,review,created_at',
-            'order_id'=>'eq.'.$id,
-            'order'=>'created_at.asc',
-        ]);
+        $reviewsUnavailable = false;
+        try {
+            $orderReviews = $db->adminSelect('order_reviews', [
+                'select'=>'id,order_id,reviewer_id,reviewee_id,reviewer_role,reviewee_role,reviewer_name,rating,review,created_at',
+                'order_id'=>'eq.'.$id,
+                'order'=>'created_at.asc',
+            ]);
+        } catch (SupabaseApiException $exception) {
+            if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
+                throw $exception;
+            }
+            $orderReviews = [];
+            $reviewsUnavailable = true;
+        }
         if ($supplierIds) {
             $in = 'in.('.implode(',', $supplierIds).')';
             $supplierProfiles = $db->adminSelect('supplier_profiles', ['select'=>'id,business_name','id'=>$in,'limit'=>100]);
@@ -553,6 +580,6 @@ class StoreController extends Controller
                 ];
             }
         }
-        return view('orders.show', compact('order','items','shipments','cjFulfilments','sellerReviewTargets','orderReviews'));
+        return view('orders.show', compact('order','items','shipments','cjFulfilments','sellerReviewTargets','orderReviews','reviewsUnavailable','cjFulfilmentsUnavailable'));
     }
 }

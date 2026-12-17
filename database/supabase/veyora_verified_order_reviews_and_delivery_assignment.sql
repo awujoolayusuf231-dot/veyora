@@ -122,10 +122,7 @@ for each row execute function public.prevent_order_review_mutation();
 
 alter table public.order_reviews enable row level security;
 drop policy if exists order_reviews_public_read on public.order_reviews;
-create policy order_reviews_public_read on public.order_reviews
-    for select to anon, authenticated using (true);
-
-grant select on public.order_reviews to anon, authenticated;
+revoke all privileges on table public.order_reviews from PUBLIC, anon, authenticated;
 grant all on public.order_reviews to service_role;
 
 notify pgrst, 'reload schema';

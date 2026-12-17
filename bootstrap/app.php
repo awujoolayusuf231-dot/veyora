@@ -2,9 +2,11 @@
 
 use App\Http\Middleware\EnsureSupabaseAuthenticated;
 use App\Http\Middleware\RedirectIfSupabaseAuthenticated;
+use App\Services\SupabaseApiException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(web: __DIR__.'/../routes/web.php', commands: __DIR__.'/../routes/console.php', health: '/up')
@@ -20,5 +22,13 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        // Register application exception reporting here as the project grows.
+        $exceptions->render(function (SupabaseApiException $exception, Request $request) {
+            $message = 'A marketplace service is temporarily unavailable. Please try again in a few moments.';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 503);
+            }
+
+            return response()->view('errors.service-unavailable', ['message' => $message], 503);
+        });
     })->create();
