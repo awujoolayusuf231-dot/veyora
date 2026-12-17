@@ -107,7 +107,19 @@ class SupplierProductController extends Controller
     public function index(SupabaseData $db): View
     {
         $products = $db->select('products', ['select'=>'*','supplier_id'=>'eq.'.$this->ownerId(),'order'=>'created_at.desc'], $this->token());
-        return view('supplier.products', compact('products'));
+        $profiles = $db->select('supplier_profiles', [
+            'select'=>'id,business_name',
+            'id'=>'eq.'.$this->ownerId(),
+            'limit'=>1,
+        ], $this->token());
+        $storeProfile = $profiles[0] ?? [];
+        $storeUrl = !empty($storeProfile['id'])
+            ? route('stores.show', [
+                'supplierId'=>$storeProfile['id'],
+                'slug'=>Str::slug((string) ($storeProfile['business_name'] ?? 'my-store')) ?: 'my-store',
+            ])
+            : null;
+        return view('supplier.products', compact('products', 'storeUrl'));
     }
 
     public function create(SupabaseData $db): View|\Illuminate\Http\RedirectResponse
