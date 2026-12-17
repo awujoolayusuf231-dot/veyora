@@ -23,12 +23,19 @@ class SupplierOrderController extends Controller
             $orders = $db->select('orders', ['select'=>'id,status,payment_status','id'=>$in,'order'=>'created_at.desc'], $token);
             $shipments = $db->select('shipments', ['select'=>'id,status','supplier_id'=>'eq.'.$uid,'order_id'=>$in], $token);
         }
+        $receivedReviews = $db->adminSelect('order_reviews', [
+            'select'=>'id,order_id,reviewer_name,rating,review,created_at',
+            'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
+        ]);
+        $ratingAverage = $receivedReviews ? round(array_sum(array_map(fn($review)=>(int)$review['rating'],$receivedReviews))/count($receivedReviews),1) : 0;
         $stats = [
             'orders'=>count($orders),
             'paid_orders'=>count(array_filter($orders, fn($order) => ($order['payment_status'] ?? '') === 'paid')),
             'to_fulfil'=>count(array_filter($orders, fn($order) => ($order['payment_status'] ?? '') === 'paid' && !in_array(($order['status'] ?? ''), ['shipped','delivered','cancelled'], true))),
             'in_transit'=>count(array_filter($shipments, fn($shipment) => in_array(($shipment['status'] ?? ''), ['picked_up','in_transit','out_for_delivery'], true))),
             'delivered'=>count(array_filter($shipments, fn($shipment) => ($shipment['status'] ?? '') === 'delivered')),
+            'rating_average'=>$ratingAverage,
+            'rating_count'=>count($receivedReviews),
         ];
         return view('supplier.dashboard', compact('stats'));
     }
@@ -43,14 +50,32 @@ class SupplierOrderController extends Controller
         $shipments = [];
         if ($orderIds) {
             $in = 'in.('.implode(',', $orderIds).')';
-            $orders = $db->select('orders', ['select'=>'id,order_number,status,payment_status,currency,shipping_name,shipping_phone,shipping_address,shipping_city,shipping_state,created_at','id'=>$in,'order'=>'created_at.desc'], $token);
+            $orders = $db->select('orders', ['select'=>'id,order_number,status,payment_status,currency,customer_id,shipping_name,shipping_phone,shipping_address,shipping_city,shipping_state,created_at','id'=>$in,'order'=>'created_at.desc'], $token);
             $shipments = $db->select('shipments', ['select'=>'*','supplier_id'=>'eq.'.$uid,'order_id'=>$in,'order'=>'created_at.desc'], $token);
         }
         $itemsByOrder = [];
         foreach ($items as $item) $itemsByOrder[$item['order_id']][] = $item;
         $shipmentsByOrder = [];
         foreach ($shipments as $shipment) $shipmentsByOrder[$shipment['order_id']][] = $shipment;
-        return view('supplier.orders', compact('orders','itemsByOrder','shipmentsByOrder'));
+        $buyerIds = array_values(array_unique(array_filter(array_column($orders,'customer_id'))));
+        $buyerNames = [];
+        if ($buyerIds) {
+            $buyerProfiles = $db->adminSelect('profiles', ['select'=>'id,full_name','id'=>'in.('.implode(',', $buyerIds).')','limit'=>500]);
+            foreach ($buyerProfiles as $profile) $buyerNames[$profile['id']] = $profile['full_name'] ?: 'Veyora buyer';
+        }
+        $receivedReviews = $db->adminSelect('order_reviews', [
+            'select'=>'id,order_id,reviewer_name,rating,review,created_at',
+            'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
+        ]);
+        $sellerReviews = $db->adminSelect('order_reviews', [
+            'select'=>'id,order_id,reviewer_id,reviewee_id,rating,review,created_at',
+            'reviewer_id'=>'eq.'.$uid,'reviewer_role'=>'eq.seller','order'=>'created_at.desc','limit'=>500,
+        ]);
+        $sellerReviewByOrder = [];
+        foreach ($sellerReviews as $review) $sellerReviewByOrder[$review['order_id']] = $review;
+        $receivedReviewsByOrder = [];
+        foreach ($receivedReviews as $review) $receivedReviewsByOrder[$review['order_id']] = $review;
+        return view('supplier.orders', compact('orders','itemsByOrder','shipmentsByOrder','buyerNames','sellerReviewByOrder','receivedReviewsByOrder'));
     }
 
     public function updateShipment(Request $request, string $id, SupabaseData $db): RedirectResponse

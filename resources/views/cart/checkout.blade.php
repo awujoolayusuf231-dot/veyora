@@ -65,7 +65,7 @@
                 </div>
                 <div class="mt-5 space-y-2 border-t border-slate-100 pt-4 text-sm">
                     <div class="flex justify-between"><span class="text-slate-500">Items subtotal</span><b>₦{{ number_format($subtotal,2) }}</b></div>
-                    <p class="text-xs font-semibold text-emerald-700">Paystack charges the product subtotal plus any supplier freight marked as prepaid. For Ibadan, the ₦2,500 delivery fee is paid on arrival. For other Nigerian destinations, Veyora logistics will call to agree the delivery fee before dispatch.</p>
+                    <p class="text-xs font-semibold text-emerald-700">Paystack charges the product subtotal plus any supplier freight marked as prepaid. For Nigerian destinations, the assigned logistics provider or driver will confirm the actual delivery fee before dispatch. No fixed minimum is applied.</p>
                     <p class="text-xs text-slate-500">For mixed carts, CJ supplier freight may be prepaid while local delivery for manual products is confirmed separately with you. No flat ₦5,000 domestic fee is added automatically.</p>
                 </div>
                 <button type="submit" id="veyora-pay-button" class="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-7 py-4 font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-70"><span>Continue to secure payment</span><span aria-hidden="true">→</span></button>

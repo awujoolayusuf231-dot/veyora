@@ -49,7 +49,24 @@ class StoreController extends Controller
         $gallery = $product['gallery_images'] ?? [];
         if (is_string($gallery)) $gallery = json_decode($gallery, true) ?: [];
         $product['gallery_images'] = array_values(array_unique(array_filter(array_merge([$product['image_url'] ?? null], $gallery))));
-        return view('products.show', ['product'=>$product]);
+        $sellerReviews = [];
+        $sellerRatingAverage = 0;
+        $sellerProfile = null;
+        $supplierId = (string)($product['supplier_id'] ?? '');
+        if ($supplierId !== '') {
+            $sellerReviews = $db->adminSelect('order_reviews', [
+                'select'=>'id,reviewer_name,rating,review,created_at',
+                'reviewee_id'=>'eq.'.$supplierId,
+                'reviewer_role'=>'eq.buyer',
+                'reviewee_role'=>'eq.seller',
+                'order'=>'created_at.desc',
+                'limit'=>12,
+            ]);
+            if ($sellerReviews) $sellerRatingAverage = round(array_sum(array_map(fn($r)=>(int)$r['rating'],$sellerReviews)) / count($sellerReviews), 1);
+            $profiles = $db->adminSelect('supplier_profiles', ['select'=>'id,business_name','id'=>'eq.'.$supplierId,'limit'=>1]);
+            $sellerProfile = $profiles[0] ?? null;
+        }
+        return view('products.show', compact('product','sellerReviews','sellerRatingAverage','sellerProfile'));
     }
 
     public function addToCart(Request $request, string $id, SupabaseData $db): RedirectResponse
@@ -243,7 +260,7 @@ class StoreController extends Controller
                     'delivery_fee_on_arrival_ngn'=>round($manualShippingNgn, 2),
                     'delivery_fee_confirmation_required'=>$manualDeliveryNeedsConfirmation,
                     'payment_timing'=>$manualDeliveryNeedsConfirmation
-                        ? 'Veyora logistics will call the customer to confirm the delivery fee before dispatch. No estimated delivery fee is charged at checkout.'
+                        ? 'The assigned delivery partner will confirm the actual route fee with the customer before dispatch. No estimated delivery fee is charged at checkout.'
                         : 'Pay the delivery fee of NGN '.number_format($manualShippingNgn, 2).' directly to the delivery partner on arrival.',
                     'estimate'=>$manualShipping['estimate'] ?? 'Delivery fee is paid on arrival',
                     'source'=>'manual',
@@ -290,7 +307,7 @@ class StoreController extends Controller
                         'payment_timing'=>$manualShippingNgn > 0
                             ? 'CJ freight is prepaid with your order; the manual-product delivery fee is paid to the courier on arrival.'
                             : ($manualDeliveryNeedsConfirmation
-                                ? 'CJ freight is prepaid with your order. Veyora logistics will call to confirm any manual-product delivery fee before dispatch.'
+                                ? 'CJ freight is prepaid with your order. The assigned delivery partner will confirm any manual-product delivery fee before dispatch.'
                                 : 'CJ freight is prepaid with your order.'),
                         'source_amount_usd'=>round((float)$quote['usd'], 2),
                         'exchange_rate'=>$rate,
@@ -515,6 +532,27 @@ class StoreController extends Controller
         $items = $db->select('order_items', ['select'=>'*','order_id'=>'eq.'.$id], $token);
         $shipments = $db->select('shipments', ['select'=>'id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,estimated_delivery_at,updated_at','order_id'=>'eq.'.$id,'order'=>'created_at.asc'], $token);
         $cjFulfilments = $db->select('cj_fulfillment_orders', ['select'=>'order_id,origin_country_code,logistic_name,cj_order_id,status,tracking_number,tracking_provider,tracking_url,cj_order_status,last_synced_at','order_id'=>'eq.'.$id,'order'=>'origin_country_code.asc'], $token);
-        return view('orders.show', ['order'=>$orders[0],'items'=>$items,'shipments'=>$shipments,'cjFulfilments'=>$cjFulfilments]);
+        $order = $orders[0];
+        $supplierIds = array_values(array_unique(array_filter(array_column($items, 'supplier_id'))));
+        $sellerReviewTargets = [];
+        $orderReviews = $db->adminSelect('order_reviews', [
+            'select'=>'id,order_id,reviewer_id,reviewee_id,reviewer_role,reviewee_role,reviewer_name,rating,review,created_at',
+            'order_id'=>'eq.'.$id,
+            'order'=>'created_at.asc',
+        ]);
+        if ($supplierIds) {
+            $in = 'in.('.implode(',', $supplierIds).')';
+            $supplierProfiles = $db->adminSelect('supplier_profiles', ['select'=>'id,business_name','id'=>$in,'limit'=>100]);
+            $supplierNames = [];
+            foreach ($supplierProfiles as $profile) $supplierNames[$profile['id']] = $profile['business_name'];
+            foreach ($supplierIds as $supplierId) {
+                $sellerReviewTargets[] = [
+                    'id'=>$supplierId,
+                    'name'=>$supplierNames[$supplierId] ?? 'Veyora seller',
+                    'reviewed'=>collect($orderReviews)->contains(fn($r)=>$r['reviewer_role']==='buyer' && $r['reviewer_id']===(string)session('supabase.user.id') && $r['reviewee_id']===$supplierId),
+                ];
+            }
+        }
+        return view('orders.show', compact('order','items','shipments','cjFulfilments','sellerReviewTargets','orderReviews'));
     }
 }

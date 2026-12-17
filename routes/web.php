@@ -12,6 +12,7 @@ use App\Http\Controllers\SupplierOrderController;
 use App\Http\Controllers\SellerSubscriptionController;
 use App\Http\Controllers\SellerApplicationController;
 use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\OrderReviewController;
 use App\Http\Controllers\AdminSellerApplicationController;
 use Illuminate\Support\Facades\Route;
 Route::post('/market', [MarketController::class, 'update'])->middleware('throttle:20,1')->name('market.update');
@@ -50,6 +51,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::post('/checkout',[StoreController::class,'placeOrder'])->name('checkout.place');
  Route::get('/orders/{id}',[StoreController::class,'order'])->name('orders.show');
  Route::delete('/orders/{id}',[StoreController::class,'deletePendingOrder'])->whereUuid('id')->middleware('throttle:5,1')->name('orders.destroy');
+ Route::post('/orders/{id}/reviews/sellers/{supplierId}',[OrderReviewController::class,'storeBuyerReview'])->whereUuid('id')->whereUuid('supplierId')->middleware('throttle:5,1')->name('orders.reviews.seller');
  Route::post('/orders/{id}/restore-cart',[StoreController::class,'restoreAbandonedCart'])->whereUuid('id')->middleware('throttle:10,1')->name('orders.restore-cart');
 });
 Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){
@@ -67,6 +69,7 @@ Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('sup
  Route::patch('/products/{id}',[SupplierProductController::class,'update'])->name('products.update');
  Route::get('/orders',[SupplierOrderController::class,'index'])->name('orders');
  Route::patch('/shipments/{id}',[SupplierOrderController::class,'updateShipment'])->name('shipments.update');
+ Route::post('/orders/{id}/reviews/buyer',[OrderReviewController::class,'storeSellerReview'])->whereUuid('id')->middleware('throttle:5,1')->name('orders.reviews.buyer');
 });
 Route::view('/support','support.dashboard')->middleware('supabase.auth:support,admin')->name('support.dashboard');
 Route::middleware('supabase.auth:admin')->prefix('admin')->name('admin.')->group(function(){

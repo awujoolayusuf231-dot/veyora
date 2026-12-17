@@ -8,12 +8,12 @@ use RuntimeException;
 
 class ShippingQuoteTest extends TestCase
 {
-    public function test_ibadan_delivery_is_two_thousand_five_hundred_naira_on_arrival(): void
+    public function test_ibadan_delivery_is_confirmed_by_assigned_partner_without_fixed_fee(): void
     {
         $quote = (new ShippingQuote())->manualOrderFee(['shipping_country_code'=>'NG','shipping_city'=>'Ibadan','shipping_state'=>'Oyo State']);
-        $this->assertSame(2500.0, $quote['fee']);
-        $this->assertSame('pay_on_delivery', $quote['payment']);
-        $this->assertFalse($quote['delivery_fee_confirmation_required']);
+        $this->assertSame(0.0, $quote['fee']);
+        $this->assertSame('after_confirmation', $quote['payment']);
+        $this->assertTrue($quote['delivery_fee_confirmation_required']);
     }
 
     public function test_other_oyo_state_locations_require_logistics_confirmation_without_flat_fee(): void
