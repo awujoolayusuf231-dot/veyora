@@ -18,11 +18,16 @@ class VerifiedOrderReviewsTest extends TestCase
         $sellerId = '33333333-3333-4333-8333-333333333333';
 
         $db = Mockery::mock(SupabaseData::class);
-        $db->shouldReceive('adminSelect')->ordered()->andReturn([[
-            'id'=>$orderId,'customer_id'=>$buyerId,'status'=>'delivered','payment_status'=>'paid','order_number'=>'ORD-TEST',
-        ]]);
-        $db->shouldReceive('adminSelect')->ordered()->andReturn([['id'=>'item-1']]);
-        $db->shouldReceive('adminSelect')->ordered()->andReturn([]);
+        $db->shouldReceive('adminSelect')->andReturnUsing(function (string $table) use ($orderId, $buyerId) {
+            return match ($table) {
+                'orders'=>[[
+                    'id'=>$orderId,'customer_id'=>$buyerId,'status'=>'delivered','payment_status'=>'paid','order_number'=>'ORD-TEST',
+                ]],
+                'order_items'=>[['id'=>'item-1']],
+                'order_reviews'=>[],
+                default=>[],
+            };
+        });
         $db->shouldReceive('adminInsert')->once()->with('order_reviews', Mockery::on(fn($payload) =>
             $payload['order_id']===$orderId
             && $payload['reviewer_id']===$buyerId
