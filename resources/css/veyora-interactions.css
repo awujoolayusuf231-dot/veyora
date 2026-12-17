@@ -34,3 +34,69 @@ button.veyora-button-loading{display:inline-flex!important;align-items:center;ju
 @keyframes veyora-mark-in{from{opacity:0;transform:translateY(16px) rotate(-18deg) scale(.78)}to{opacity:1;transform:translateY(0) rotate(-8deg) scale(1)}}
 @keyframes veyora-copy-in{from{opacity:0;transform:translateY(13px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.veyora-splash:before,.veyora-splash:after,.veyora-splash-glow,.veyora-splash-mark,.veyora-splash-content h1,.veyora-splash-overline,.veyora-splash-tagline,.veyora-splash-loader span,.veyora-navigation-progress span,.veyora-inline-spinner,.veyora-link-loading:after{animation-duration:.01ms!important;animation-iteration-count:1!important}.veyora-splash.is-leaving{transition:none}}
+
+
+/* Launch overlay is activated synchronously in the document head. */
+.veyora-splash{z-index:2147483000;opacity:0;visibility:hidden;pointer-events:none}
+.veyora-splash-active .veyora-splash{opacity:1;visibility:visible;pointer-events:auto}
+.veyora-splash.is-leaving{opacity:0;visibility:hidden;transition:opacity .52s ease,visibility .52s}
+html.veyora-splash-active,html.veyora-splash-active body{overflow:hidden!important}
+
+/* Seller storefront: use the exact Veyora brand palette from app.css. */
+.veyora-storefront{color:var(--ink);--store-pine:var(--pine);--store-gold:var(--gold);--store-cream:var(--cream);--store-paper:var(--paper)}
+.veyora-storefront .storefront-back{color:var(--pine);font-size:12px;font-weight:850}
+.veyora-storefront .storefront-label{color:#8b7440;font-size:9px;font-weight:900;letter-spacing:.2em;text-transform:uppercase}
+.veyora-storefront .storefront-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:12px;background:var(--pine);color:#fff;box-shadow:0 24px 60px #073b2b20}
+.veyora-storefront .storefront-hero:before,.veyora-storefront .storefront-hero:after{position:absolute;z-index:-1;content:"";border:1px solid #d9a63e35;border-radius:50%;pointer-events:none}
+.veyora-storefront .storefront-hero:before{width:520px;height:520px;right:-170px;top:-310px;box-shadow:0 0 0 42px #d9a63e0c,0 0 0 90px #d9a63e08}
+.veyora-storefront .storefront-hero:after{width:330px;height:330px;right:-85px;bottom:-245px}
+.veyora-storefront .storefront-hero-inner{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:38px;padding:clamp(28px,5vw,64px)}
+.veyora-storefront .storefront-pill{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border:1px solid #ffffff30;border-radius:3px;background:#ffffff0d;color:#f3dfb4;font-size:9px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+.veyora-storefront .storefront-country{color:#dce8df;font-size:10px;font-weight:700}
+.veyora-storefront .storefront-title{max-width:760px;margin:24px 0 0;color:#fff;font-family:Georgia,"Times New Roman",serif;font-size:clamp(38px,6vw,68px);font-weight:500;line-height:1.02;letter-spacing:-.045em;overflow-wrap:anywhere}
+.veyora-storefront .storefront-title span{color:var(--gold)}
+.veyora-storefront .storefront-intro{max-width:570px;margin-top:15px;color:#e0ebe3;font-size:13px;line-height:1.9}
+.veyora-storefront .storefront-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:25px}
+.veyora-storefront .storefront-button{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;padding:0 19px;border:1px solid transparent;border-radius:4px;background:var(--gold);color:#173b2c;font-size:10px;font-weight:900;transition:transform .2s,background .2s}
+.veyora-storefront .storefront-button:hover{transform:translateY(-2px);background:#edc66f}
+.veyora-storefront .storefront-button-secondary{border-color:#ffffff55;background:transparent;color:#fff}
+.veyora-storefront .storefront-button-secondary:hover{background:#ffffff12}
+.veyora-storefront .storefront-stats{display:grid;grid-template-columns:repeat(2,minmax(112px,1fr));gap:9px;min-width:250px}
+.veyora-storefront .storefront-stat{padding:17px;border:1px solid #ffffff20;background:#ffffff0c}
+.veyora-storefront .storefront-stat-label{color:#d5dfd7;font-size:8px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}
+.veyora-storefront .storefront-stat-value{margin-top:9px;color:#fff;font-family:Georgia,serif;font-size:32px}
+.veyora-storefront .storefront-stat-note{margin-top:2px;color:#c2d1c6;font-size:9px}
+.veyora-storefront .storefront-ribbon{display:flex;flex-wrap:wrap;gap:12px 26px;padding:14px clamp(22px,5vw,64px);border-top:1px solid #ffffff20;background:#04281e55;color:#e5eee7;font-size:9px;font-weight:800;letter-spacing:.05em}
+.veyora-storefront .storefront-ribbon b{color:var(--gold);margin-right:6px}
+.veyora-storefront .storefront-section{padding-top:52px}
+.veyora-storefront .storefront-section-head{display:flex;align-items:end;justify-content:space-between;gap:18px;margin-bottom:22px}
+.veyora-storefront .storefront-section-title{margin-top:8px;color:var(--pine);font-family:Georgia,serif;font-size:clamp(28px,4vw,39px);font-weight:500;letter-spacing:-.035em}
+.veyora-storefront .storefront-section-title span{color:var(--gold)}
+.veyora-storefront .storefront-section-copy{margin-top:7px;color:var(--muted);font-size:11px}
+.veyora-storefront .storefront-count{padding:9px 13px;border:1px solid #dfe4dc;background:var(--paper);color:var(--pine);font-size:10px;font-weight:850}
+.veyora-storefront .storefront-product{overflow:hidden;border:1px solid #e2e6df;background:var(--paper);transition:transform .22s,box-shadow .22s,border-color .22s}
+.veyora-storefront .storefront-product:hover{transform:translateY(-4px);border-color:#b7c9b8;box-shadow:0 16px 35px #073b2b14}
+.veyora-storefront .storefront-product-image{position:relative;overflow:hidden;background:#e9eee7}
+.veyora-storefront .storefront-product-image img{display:block;width:100%;aspect-ratio:4/4.5;object-fit:cover;transition:transform .45s}
+.veyora-storefront .storefront-product:hover .storefront-product-image img{transform:scale(1.04)}
+.veyora-storefront .storefront-available{position:absolute;top:11px;left:11px;padding:6px 9px;background:#fffefaed;color:var(--pine);font-size:8px;font-weight:900;letter-spacing:.1em;text-transform:uppercase}
+.veyora-storefront .storefront-product-body{padding:14px}
+.veyora-storefront .storefront-product-name{min-height:40px;color:#23362b;font-size:12px;font-weight:800;line-height:1.6}
+.veyora-storefront .storefront-price{margin-top:9px;color:var(--pine);font-size:15px;font-weight:950}
+.veyora-storefront .storefront-stock{margin-top:4px;color:var(--muted);font-size:9px}
+.veyora-storefront .storefront-product-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-top:1px solid #e9ede6}
+.veyora-storefront .storefront-product-foot a{color:var(--pine);font-size:9px;font-weight:900}
+.veyora-storefront .storefront-share{display:grid;width:30px;height:30px;place-items:center;border:1px solid #dce4dc;border-radius:50%;color:var(--pine)!important}
+.veyora-storefront .storefront-empty{padding:55px 20px;border:1px dashed #cbd8ca;background:#fffefa;text-align:center}
+.veyora-storefront .storefront-empty h3{margin-top:12px;color:var(--pine);font-family:Georgia,serif;font-size:24px}
+.veyora-storefront .storefront-empty p{margin-top:7px;color:var(--muted);font-size:12px}
+.veyora-storefront .storefront-reviews{margin-top:55px;padding:clamp(22px,4vw,38px);border:1px solid #e1e4da;background:#eeeee7}
+.veyora-storefront .storefront-review{padding:19px;border:1px solid #e2e5dc;background:var(--paper)}
+.veyora-storefront .storefront-review-name{color:var(--pine);font-size:12px;font-weight:900}
+.veyora-storefront .storefront-review-stars{color:var(--gold);letter-spacing:.12em}
+.veyora-storefront .storefront-review-copy{margin-top:12px;color:#5d6b60;font-size:12px;line-height:1.8}
+.veyora-storefront .storefront-cta{display:flex;align-items:center;justify-content:space-between;gap:22px;margin-top:45px;padding:28px clamp(22px,4vw,42px);background:var(--pine);color:white}
+.veyora-storefront .storefront-cta h2{margin-top:8px;color:white;font-family:Georgia,serif;font-size:26px;font-weight:500}
+.veyora-storefront .storefront-cta .storefront-label{color:var(--gold)}
+@media(max-width:760px){.veyora-storefront .storefront-hero-inner{grid-template-columns:1fr;gap:25px;padding:27px 22px}.veyora-storefront .storefront-stats{min-width:0;max-width:420px}.veyora-storefront .storefront-ribbon{padding:13px 22px}.veyora-storefront .storefront-section{padding-top:38px}.veyora-storefront .storefront-cta{align-items:flex-start;flex-direction:column}}
+@media(prefers-reduced-motion:reduce){.veyora-splash.is-leaving{transition:none}.veyora-storefront .storefront-button,.veyora-storefront .storefront-product,.veyora-storefront .storefront-product-image img{transition:none}}
