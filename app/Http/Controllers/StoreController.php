@@ -260,7 +260,7 @@ class StoreController extends Controller
                     'delivery_fee_on_arrival_ngn'=>round($manualShippingNgn, 2),
                     'delivery_fee_confirmation_required'=>$manualDeliveryNeedsConfirmation,
                     'payment_timing'=>$manualDeliveryNeedsConfirmation
-                        ? 'Veyora logistics will call the customer to confirm the delivery fee before dispatch. No estimated delivery fee is charged at checkout.'
+                        ? 'The assigned delivery partner will confirm the actual route fee with the customer before dispatch. No estimated delivery fee is charged at checkout.'
                         : 'Pay the delivery fee of NGN '.number_format($manualShippingNgn, 2).' directly to the delivery partner on arrival.',
                     'estimate'=>$manualShipping['estimate'] ?? 'Delivery fee is paid on arrival',
                     'source'=>'manual',
@@ -307,7 +307,7 @@ class StoreController extends Controller
                         'payment_timing'=>$manualShippingNgn > 0
                             ? 'CJ freight is prepaid with your order; the manual-product delivery fee is paid to the courier on arrival.'
                             : ($manualDeliveryNeedsConfirmation
-                                ? 'CJ freight is prepaid with your order. Veyora logistics will call to confirm any manual-product delivery fee before dispatch.'
+                                ? 'CJ freight is prepaid with your order. The assigned delivery partner will confirm any manual-product delivery fee before dispatch.'
                                 : 'CJ freight is prepaid with your order.'),
                         'source_amount_usd'=>round((float)$quote['usd'], 2),
                         'exchange_rate'=>$rate,
