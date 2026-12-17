@@ -1,6 +1,7 @@
 <?php
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\StoreController;
+use App\Http\Controllers\PublicStoreController;
 use App\Http\Controllers\MarketController;
 use App\Http\Controllers\SupplierProductController;
 use App\Http\Controllers\PaystackController;
@@ -21,6 +22,7 @@ Route::get('/payments/paystack/callback', [PaystackController::class,'callback']
 Route::get('/payments/paystack/subscription-callback', [SellerSubscriptionController::class,'callback'])->name('payments.paystack.subscription-callback');
 Route::post('/payments/paystack/webhook', [PaystackController::class,'webhook'])->name('payments.paystack.webhook');
 Route::get('/products',[StoreController::class,'products'])->name('products.index');
+Route::get('/stores/{supplierId}/{slug?}', [PublicStoreController::class, 'show'])->whereUuid('supplierId')->name('stores.show');
 Route::get('/products/{slug}',[StoreController::class,'show'])->name('products.show');
 Route::get('/cart',[StoreController::class,'cart'])->name('cart.index');
 Route::post('/cart/clear',[StoreController::class,'clearCart'])->middleware('throttle:10,1')->name('cart.clear');
