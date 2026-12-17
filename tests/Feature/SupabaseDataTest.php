@@ -53,6 +53,31 @@ class SupabaseDataTest extends TestCase
 
         app(SupabaseData::class)->count('user_notifications', ['select' => 'id'], 'buyer-access-token');
     }
+
+    public function test_missing_supabase_configuration_is_logged_and_rendered_as_service_unavailable(): void
+    {
+        config([
+            'supabase.url' => '',
+            'supabase.key' => '',
+        ]);
+        Log::spy();
+        Route::get('/test/supabase-configuration', function () {
+            return app(SupabaseData::class)->select('orders');
+        })->name('test.supabase-configuration');
+
+        $this->get('/test/supabase-configuration')
+            ->assertStatus(503)
+            ->assertSee('temporarily unavailable')
+            ->assertDontSee('SUPABASE_PUBLISHABLE_KEY');
+
+        Log::shouldHaveReceived('error')
+            ->with('Supabase REST request failed.', Mockery::on(fn (array $context) => $context['route_name'] === 'test.supabase-configuration'
+                && $context['operation'] === 'select'
+                && $context['table'] === 'orders'
+                && str_contains($context['message'], 'SUPABASE_URL')))
+            ->once();
+    }
+
     public function test_admin_delete_uses_server_credentials_and_applies_exact_filters(): void
     {
         config([

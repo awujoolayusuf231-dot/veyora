@@ -66,7 +66,7 @@ class StoreController extends Controller
                     'limit'=>12,
                 ]);
             } catch (SupabaseApiException $exception) {
-                if (! $exception->isMissingTable('order_reviews')) {
+                if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
                     throw $exception;
                 }
                 $reviewsUnavailable = true;
@@ -544,7 +544,7 @@ class StoreController extends Controller
         try {
             $cjFulfilments = $db->select('cj_fulfillment_orders', ['select'=>'order_id,origin_country_code,logistic_name,cj_order_id,status,tracking_number,tracking_provider,tracking_url,cj_order_status,last_synced_at','order_id'=>'eq.'.$id,'order'=>'origin_country_code.asc'], $token);
         } catch (SupabaseApiException $exception) {
-            if (! $exception->isMissingTable('cj_fulfillment_orders')) {
+            if (! $exception->isMissingTable('cj_fulfillment_orders') && ! $exception->isMissingColumn('cj_fulfillment_orders')) {
                 throw $exception;
             }
             $cjFulfilments = [];
@@ -561,7 +561,7 @@ class StoreController extends Controller
                 'order'=>'created_at.asc',
             ]);
         } catch (SupabaseApiException $exception) {
-            if (! $exception->isMissingTable('order_reviews')) {
+            if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
                 throw $exception;
             }
             $orderReviews = [];

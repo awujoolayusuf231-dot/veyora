@@ -13,7 +13,12 @@ class SupabaseData
     {
         $url = rtrim((string) config('supabase.url'), '/');
         $key = $admin ? (string) config('supabase.secret_key') : (string) config('supabase.key');
-        if (!$url || !$key) throw new RuntimeException($admin ? 'Supabase server secret key is missing. Add SUPABASE_SECRET_KEY to your local .env file.' : 'Supabase is not configured.');
+        if (!$url || !$key) {
+            $message = $admin
+                ? 'SUPABASE_URL or SUPABASE_SECRET_KEY is not configured.'
+                : 'SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY is not configured.';
+            throw new SupabaseApiException('configure', 'supabase', null, null, $message);
+        }
         $request = Http::acceptJson()->asJson()->timeout(20)->withHeaders(['apikey' => $key, 'Prefer' => 'return=representation']);
         if ($admin) return $request->withToken($key);
         return $token ? $request->withToken($token) : $request;
@@ -34,6 +39,17 @@ class SupabaseData
             ));
 
             throw new SupabaseApiException($operation, $table, null, null, $message, $exception);
+        } catch (SupabaseApiException $exception) {
+            $diagnostic = $this->safeDiagnostic($exception->diagnosticMessage);
+            Log::error('Supabase REST request failed.', $this->failureContext(
+                $operation,
+                $table,
+                null,
+                null,
+                $diagnostic
+            ));
+
+            throw new SupabaseApiException($operation, $table, null, null, $diagnostic, $exception);
         }
 
         if ($response->failed()) {

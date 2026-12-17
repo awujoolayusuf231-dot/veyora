@@ -31,7 +31,7 @@ class SupplierOrderController extends Controller
                 'reviewee_id'=>'eq.'.$uid,'reviewer_role'=>'eq.buyer','order'=>'created_at.desc','limit'=>500,
             ]);
         } catch (SupabaseApiException $exception) {
-            if (! $exception->isMissingTable('order_reviews')) {
+            if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
                 throw $exception;
             }
             $receivedReviews = [];
@@ -84,7 +84,7 @@ class SupplierOrderController extends Controller
                 'reviewer_id'=>'eq.'.$uid,'reviewer_role'=>'eq.seller','order'=>'created_at.desc','limit'=>500,
             ]);
         } catch (SupabaseApiException $exception) {
-            if (! $exception->isMissingTable('order_reviews')) {
+            if (! $exception->isMissingTable('order_reviews') && ! $exception->isMissingColumn('order_reviews')) {
                 throw $exception;
             }
             $receivedReviews = [];
