@@ -45,14 +45,33 @@ jobs:
 
             git pull --ff-only origin main
 
+            # The route file is required by Laravel 12 during Artisan boot.
+            # If it is unexpectedly absent from the working tree, restore only
+            # this tracked file from the just-pulled commit (no reset/clean).
+            if [ ! -f routes/web.php ]; then
+              echo "routes/web.php is missing after git pull; checking the committed file."
+              git cat-file -e HEAD:routes/web.php
+              mkdir -p routes
+              git show HEAD:routes/web.php > routes/web.php
+            fi
+            test -s routes/web.php
+            git diff --quiet -- routes/web.php
+
             # Remove stale manifests before Composer regenerates Laravel package metadata.
             # The cached provider list may reference dev-only providers such as Laravel Pail.
             rm -f bootstrap/cache/packages.php bootstrap/cache/services.php
 
             composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
 
+            # Confirm Composer did not leave the required route file missing or modified.
+            test -s routes/web.php
+            git diff --quiet -- routes/web.php
+
             # Rebuild the package manifest using production dependencies only.
             php artisan package:discover --ansi
+
+            # Validate route registration before rebuilding caches.
+            php artisan route:list --except-vendor --no-ansi >/dev/null
 
             php artisan optimize:clear
             php artisan config:cache
