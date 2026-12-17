@@ -128,6 +128,13 @@ class SupplierProductController extends Controller
             'images'=>'nullable|array|max:10','images.*'=>'image|max:5120',
         ]);
         $gallery = $this->gallery($request, $data);
+        $saveAsDraft = $request->boolean('save_as_draft');
+        if (!$saveAsDraft && (int) $data['stock_quantity'] < 1) {
+            return back()->withInput()->withErrors(['stock_quantity'=>'Add at least one item before publishing.']);
+        }
+        if (!$saveAsDraft && !$gallery) {
+            return back()->withInput()->withErrors(['images'=>'Add at least one valid product image before publishing.']);
+        }
         $variants = $this->variants($data);
         $slug = Str::slug($data['name']).'-'.Str::lower(Str::random(5));
         try {
@@ -137,9 +144,11 @@ class SupplierProductController extends Controller
                 'stock_quantity'=>$data['stock_quantity'],'category_id'=>$data['category_id'] ?? null,
                 'image_url'=>$gallery[0] ?? null,'gallery_images'=>$gallery,'manual_variants'=>$variants,
                 'origin_country'=>$data['origin_country'],'shipping_info'=>$data['shipping_info'] ?? null,'shipping_fee_ngn'=>round((float)($data['shipping_fee_ngn'] ?? 0),2),
-                'source_provider'=>'manual','currency'=>'NGN','status'=>'draft',
+                'source_provider'=>'manual','currency'=>'NGN','status'=>$saveAsDraft ? 'draft' : 'active',
             ], $this->token());
-            return redirect()->route('supplier.products')->with('status','Product saved as draft. You can edit it from your product list.');
+            return redirect()->route('supplier.products')->with('status', $saveAsDraft
+                ? 'Product saved as a draft. Publish it whenever you are ready.'
+                : 'Your product is live on Veyora. Customers can now discover and order it.');
         } catch (RuntimeException $e) { return back()->withInput()->withErrors(['product'=>$e->getMessage()]); }
     }
 
