@@ -27,6 +27,10 @@
         <p class="mt-4 text-2xl font-black sm:mt-5 sm:text-3xl">{{ $displayPrice['symbol'] }}{{ number_format($displayPrice['amount'],2) }}</p>
         @if($displayPrice['converted'])<p class="mt-1 text-xs text-slate-500">Approximate display price only. Checkout, shipping, order amounts, and Paystack payments remain NGN-only.</p>@endif
         <p class="mt-5 leading-7 text-slate-600">{{ $product['description'] ?: 'Product details will be provided by the seller.' }}</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+            <a href="https://wa.me/?text={{ rawurlencode('Check out '.$product['name'].' on Veyora: '.route('products.show', $product['slug'])) }}" target="_blank" rel="noopener" class="rounded-full border border-emerald-200 px-4 py-2 text-xs font-bold text-emerald-800">Share product on WhatsApp ↗</a>
+            @if(!empty($sellerProfile))<a href="{{ route('stores.show', ['supplierId'=>$sellerProfile['id'], 'slug'=>\Illuminate\Support\Str::slug($sellerProfile['business_name'] ?: 'veyora-store')]) }}" class="rounded-full border border-slate-200 px-4 py-2 text-xs font-bold text-slate-700">Visit seller store ↗</a>@endif
+        </div>
         @if(!empty($sellerProfile))
         <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
