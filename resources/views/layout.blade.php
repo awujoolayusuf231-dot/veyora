@@ -49,6 +49,20 @@
             });
         </script>
     @endif
+    <style id="veyora-launch-critical">
+        html.veyora-splash-active,html.veyora-splash-active body{overflow:hidden!important}
+        html.veyora-splash-active body>*:not(#veyora-splash){visibility:hidden!important}
+        html.veyora-splash-active #veyora-splash{visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+        html.veyora-splash-active #veyora-splash *{visibility:visible}
+    </style>
+    <script>
+        (function(){
+            var show=true;
+            try { show=!sessionStorage.getItem('veyora:launch:seen'); if(show) sessionStorage.setItem('veyora:launch:seen','1'); }
+            catch(e) { show=true; }
+            if(show) document.documentElement.classList.add('veyora-splash-active');
+        })();
+    </script>
 </head>
 <body class="veyora-body min-h-screen antialiased">
 <div class="veyora-splash" id="veyora-splash" aria-hidden="true">
@@ -162,6 +176,20 @@
 <nav class="mobile-bottom-nav" aria-label="Mobile navigation"><a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'active' : '' }}"><span>⌂</span><small>Home</small></a><a href="{{ route('products.index') }}" class="{{ request()->routeIs('products.*') ? 'active' : '' }}"><span>⌕</span><small>Discover</small></a><a href="{{ route('cart.index') }}" class="{{ request()->routeIs('cart.*') || request()->routeIs('checkout*') ? 'active' : '' }}"><span>♧</span><small>Bag</small></a><a href="{{ session()->has('supabase') ? ($role==='admin' ? route('admin.dashboard') : ($role==='supplier' ? route('supplier.dashboard') : route('account'))) : route('login') }}" class="{{ request()->routeIs('account') || request()->routeIs('supplier.*') || request()->routeIs('admin.*') || request()->routeIs('login') ? 'active' : '' }}"><span>◉</span><small>{{ $role==='admin' ? 'Admin' : ($role==='supplier' ? 'Store' : 'You') }}</small></a></nav>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    const splash = document.getElementById('veyora-splash');
+    if (splash && document.documentElement.classList.contains('veyora-splash-active')) {
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        window.setTimeout(() => {
+            splash.classList.add('is-leaving');
+            window.setTimeout(() => {
+                splash.remove();
+                document.documentElement.classList.remove('veyora-splash-active');
+                document.body.style.overflow = '';
+            }, reduced ? 0 : 520);
+        }, reduced ? 700 : 2300);
+    } else if (splash) {
+        splash.remove();
+    }
     const buttons = document.querySelectorAll('[data-veyora-notifications]');
     const status = document.getElementById('veyora-notification-status');
     let statusTimer = null;
