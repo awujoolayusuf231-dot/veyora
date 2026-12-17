@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\SupabaseData;
 use App\Services\CJdropshipping;
+use App\Services\NotificationService;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -284,7 +285,7 @@ class AdminController extends Controller
         return view('admin.inventory-issues', compact('issues'));
     }
 
-    public function createShipment(Request $request, string $orderId, SupabaseData $db): RedirectResponse
+    public function createShipment(Request $request, string $orderId, SupabaseData $db, NotificationService $notifications): RedirectResponse
     {
         $data = $request->validate([
             'supplier_id'=>'required|uuid',
@@ -318,15 +319,19 @@ class AdminController extends Controller
                 'status'=>'pending',
             ], $this->token());
 
-            $db->adminInsert('user_notifications', [
-                'user_id'=>$order['customer_id'],
-                'title'=>'Shipment assigned to your order',
-                'message'=>'A delivery partner has been assigned to order '.$order['order_number'].'. Tracking details will appear as soon as they are available.',
-                'type'=>'order_update',
-                'action_url'=>route('orders.show', $orderId),
-                'is_read'=>false,
-            ]);
-            return back()->with('status','Shipment assigned and customer notified.');
+            $delivery = $notifications->notify(
+                (string) $order['customer_id'],
+                'Shipment assigned to your order',
+                'A delivery partner has been assigned to order '.$order['order_number'].'. Tracking details will appear as soon as they are available.',
+                'order',
+                route('orders.show', $orderId),
+                'shipment-assigned:'.$orderId.':'.$data['supplier_id']
+            );
+            $status = ($delivery['in_app']['status'] ?? null) === 'created'
+                ? 'Shipment assigned and the customer inbox was updated.'
+                : 'Shipment assigned, but the in-app notification could not be saved. Check application logs.';
+
+            return back()->with('status', $status);
         } catch (RuntimeException $e) { return back()->withErrors(['shipment'=>$e->getMessage()]); }
     }
 
@@ -508,14 +513,14 @@ class AdminController extends Controller
         }
     }
 
-    public function updateOrder(Request $request, string $id, SupabaseData $db): RedirectResponse
+    public function updateOrder(Request $request, string $id, SupabaseData $db, NotificationService $notifications): RedirectResponse
     {
         $data = $request->validate([
             'status'=>'required|in:processing,shipped,delivered,cancelled',
             'delivery_fee_on_arrival'=>['nullable','numeric','min:0','max:1000000000'],
         ]);
         try {
-            $orders = $db->select('orders', ['select'=>'id,payment_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
+            $orders = $db->select('orders', ['select'=>'id,customer_id,order_number,payment_status,status','id'=>'eq.'.$id,'limit'=>1], $this->token());
             $order = $orders[0] ?? null;
             abort_unless($order, 404);
             if (in_array($data['status'], ['processing','shipped','delivered'], true) && ($order['payment_status'] ?? '') !== 'paid') {
@@ -533,7 +538,30 @@ class AdminController extends Controller
             }
 
             $db->update('orders', ['id'=>'eq.'.$id], $update, $this->token());
-            return back()->with('status', 'Order status and delivery details updated.');
+            $statusMessage = 'Order status and delivery details updated.';
+            $previousStatus = (string) ($order['status'] ?? '');
+            if ($previousStatus !== $data['status']) {
+                $messages = [
+                    'processing' => ['Order is being prepared', 'Your order is now being prepared.', 'order'],
+                    'shipped' => ['Your order has shipped', 'Your order is on its way.', 'shipping'],
+                    'delivered' => ['Your order was delivered', 'Your order has been marked as delivered.', 'shipping'],
+                    'cancelled' => ['Your order was cancelled', 'Your order has been cancelled. Contact support if you need help.', 'order'],
+                ];
+                [$title, $message, $type] = $messages[$data['status']];
+                $delivery = $notifications->notify(
+                    (string) $order['customer_id'],
+                    $title,
+                    $message.' Order '.$order['order_number'].'.',
+                    $type,
+                    route('orders.show', $id),
+                    'order-status:'.$id.':'.$previousStatus.':'.$data['status']
+                );
+                if (($delivery['in_app']['status'] ?? null) !== 'created') {
+                    $statusMessage .= ' The in-app notification could not be saved; check application logs.';
+                }
+            }
+
+            return back()->with('status', $statusMessage);
         } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
     }
 }

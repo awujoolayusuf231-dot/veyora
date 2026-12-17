@@ -11,6 +11,9 @@
         @if($loadError)
             <div><strong>—</strong><span>Notifications unavailable</span></div>
             <div><strong>—</strong><span>Unread unavailable</span></div>
+        @elseif($countsError)
+            <div><strong>—</strong><span>Notification count unavailable</span></div>
+            <div><strong>—</strong><span>Unread count unavailable</span></div>
         @else
             <div><strong>{{ $totalCount }}</strong><span>Notifications</span></div>
             <div><strong>{{ $unreadCount }}</strong><span>Unread</span></div>
@@ -55,12 +58,14 @@
         <button type="button" id="veyora-push-enable" class="nc-secondary-button">Enable browser alerts</button>
         <button type="button" id="veyora-email-enable" class="nc-secondary-button" data-email="{{ session('supabase.user.email') }}" data-email-verified="{{ (session('supabase.user.email_confirmed_at') || session('supabase.user.confirmed_at')) ? 'true' : 'false' }}">Connect email</button>
     </div>
+    <p class="nc-live-status" id="veyora-push-device-state" data-account-enabled="{{ !empty($preferences['push_enabled']) ? 'true' : 'false' }}" role="status" aria-live="polite"></p>
     <div class="nc-test-panel">
         <div><strong>Try a test notification</strong><p>Check that your inbox and enabled delivery channels are responding.</p></div>
         <button type="button" id="veyora-test-notification" data-url="{{ route('notifications.test') }}">Send test</button>
     </div>
     <p class="nc-live-status" id="veyora-push-status" role="status" aria-live="polite"></p>
     <p class="nc-live-status" id="veyora-test-result" role="status" aria-live="polite"></p>
+    <p class="nc-live-status">OneSignal acceptance does not confirm delivery to a browser or inbox.</p>
 </section>
 
 <section class="nc-inbox-card">
@@ -70,11 +75,12 @@
             <form method="POST" action="{{ route('notifications.read-all') }}">@csrf<button class="nc-mark-all" type="submit">Mark all as read</button></form>
         @endif
     </div>
+    @if($countsError)<p class="nc-live-status" role="status">{{ $countsError }}</p>@endif
     <nav class="nc-filter-bar" aria-label="Filter notifications">
-        <a class="nc-filter {{ $filter === 'all' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'all']) }}" @if($filter === 'all') aria-current="page" @endif>All @unless($loadError)<span>{{ $totalCount }}</span>@endunless</a>
-        <a class="nc-filter {{ $filter === 'unread' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'unread']) }}" @if($filter === 'unread') aria-current="page" @endif>Unread @unless($loadError)<span>{{ $unreadCount }}</span>@endunless</a>
-        <a class="nc-filter {{ $filter === 'read' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'read']) }}" @if($filter === 'read') aria-current="page" @endif>Read @unless($loadError)<span>{{ $readCount }}</span>@endunless</a>
-        @unless($loadError)<span class="nc-unread-total">{{ $unreadCount }} unread</span>@endunless
+        <a class="nc-filter {{ $filter === 'all' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'all']) }}" @if($filter === 'all') aria-current="page" @endif>All @if(!$loadError && !$countsError)<span>{{ $totalCount }}</span>@endif</a>
+        <a class="nc-filter {{ $filter === 'unread' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'unread']) }}" @if($filter === 'unread') aria-current="page" @endif>Unread @if(!$loadError && !$countsError)<span>{{ $unreadCount }}</span>@endif</a>
+        <a class="nc-filter {{ $filter === 'read' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'read']) }}" @if($filter === 'read') aria-current="page" @endif>Read @if(!$loadError && !$countsError)<span>{{ $readCount }}</span>@endif</a>
+        @if(!$loadError && !$countsError)<span class="nc-unread-total">{{ $unreadCount }} unread</span>@endif
     </nav>
     <div class="nc-notification-list" aria-live="polite">
     @if($loadError)
@@ -127,16 +133,34 @@ document.addEventListener('DOMContentLoaded', () => {
     const form = document.getElementById('veyora-notification-preferences');
     const pushButton = document.getElementById('veyora-push-enable');
     const emailButton = document.getElementById('veyora-email-enable');
-    const testButton = document.getElementById('veyora-test-notification');
     const pushStatus = document.getElementById('veyora-push-status');
-    const testResult = document.getElementById('veyora-test-result');
-    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const pushDeviceState = document.getElementById('veyora-push-device-state');
     const emailInput = form?.querySelector('input[name="email_enabled"]');
     const pushInput = form?.querySelector('input[name="push_enabled"]');
     const pushPermissionConfirmed = form?.querySelector('input[name="push_permission_confirmed"]');
+    const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const email = emailButton?.dataset.email || '';
+    const userId = @json((string) session('supabase.user.id'));
+    const statusUrl = @json(route('notifications.push-permission'));
 
     const say = (node, message) => { if (node) node.textContent = message; };
+    const updatePushDeviceState = () => {
+        const accountEnabled = pushInput?.checked === true;
+        const accountState = accountEnabled ? 'Push is enabled in your Veyora preferences.' : 'Push is disabled in your Veyora preferences.';
+        if (!('Notification' in window)) {
+            say(pushDeviceState, accountState + ' This browser does not support web notifications.');
+        } else if (Notification.permission === 'denied') {
+            say(pushDeviceState, accountState + ' Browser permission is blocked; change it in site settings.');
+        } else if (Notification.permission === 'default') {
+            say(pushDeviceState, accountState + ' Browser permission has not been requested on this device.');
+        } else if (!window.veyoraOneSignalInitialized || !window.veyoraOneSignal) {
+            say(pushDeviceState, accountState + ' The OneSignal subscription status is not available yet.');
+        } else if (window.veyoraOneSignal.User.PushSubscription.optedIn === true) {
+            say(pushDeviceState, accountState + ' This browser is subscribed to Veyora push.');
+        } else {
+            say(pushDeviceState, accountState + ' Browser permission is granted, but this browser is not subscribed.');
+        }
+    };
     const waitForOneSignal = async () => {
         for (let attempt = 0; attempt < 100; attempt++) {
             if (window.veyoraOneSignalInitialized && window.veyoraOneSignal) return window.veyoraOneSignal;
@@ -145,26 +169,55 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         throw new Error('Veyora notifications are still loading. Refresh the page and try again.');
     };
+    const waitForOptIn = async (OneSignal) => {
+        for (let attempt = 0; attempt < 50; attempt++) {
+            if (OneSignal.User.PushSubscription.optedIn === true) return true;
+            await new Promise(resolve => window.setTimeout(resolve, 100));
+        }
+        return false;
+    };
+    const savePushConfirmation = async (granted, optedIn) => {
+        const response = await fetch(statusUrl, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': csrf,
+            },
+            body: JSON.stringify({ granted, opted_in: optedIn }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.saved !== true) {
+            throw new Error(result.message || 'The server could not confirm the browser subscription.');
+        }
+    };
     const savePreferences = () => {
         if (form?.requestSubmit) form.requestSubmit();
         else form?.submit();
     };
+
+    updatePushDeviceState();
+    pushInput?.addEventListener('change', updatePushDeviceState);
+    window.addEventListener('veyora:onesignal-ready', updatePushDeviceState);
 
     pushButton?.addEventListener('click', async () => {
         pushButton.disabled = true;
         try {
             if (!window.isSecureContext || !('Notification' in window)) throw new Error('Browser notifications require a supported browser and a secure HTTPS connection.');
             if (Notification.permission === 'denied') throw new Error('Notifications are blocked for this site. Allow them in your browser site settings, then refresh.');
-            // Keep the permission request directly inside the click activation.
             const OneSignal = window.veyoraOneSignal;
             if (!window.veyoraOneSignalInitialized || !OneSignal) throw new Error('Veyora notifications are still loading. Wait a moment and tap Enable browser alerts again.');
             if (Notification.permission !== 'granted') await OneSignal.Notifications.requestPermission();
             if (Notification.permission !== 'granted') throw new Error('Browser permission was not granted. You can try again when ready.');
             await OneSignal.User.PushSubscription.optIn();
-            if (OneSignal.User.PushSubscription.optedIn !== true) throw new Error('The browser allowed notifications, but the Veyora push subscription is not active yet. Try again.');
+            if (!await waitForOptIn(OneSignal)) throw new Error('Browser permission was granted, but OneSignal did not activate this browser subscription.');
+            await savePushConfirmation(true, true);
             if (pushPermissionConfirmed) pushPermissionConfirmed.value = '1';
             if (pushInput) pushInput.checked = true;
-            say(pushStatus, 'Browser permission is enabled and this device is subscribed. Saving your Veyora preferences…');
+            form.dataset.pushSubscriptionConfirmed = 'true';
+            updatePushDeviceState();
+            say(pushStatus, 'Browser permission and the OneSignal subscription are confirmed. Saving your Veyora preferences…');
             savePreferences();
         } catch (error) {
             console.error('Veyora push setup failed:', error);
@@ -180,9 +233,10 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!email) throw new Error('There is no email address on your Veyora account.');
             if (emailButton.dataset.emailVerified !== 'true') throw new Error('Verify your Veyora account email before connecting email notifications.');
             const OneSignal = await waitForOneSignal();
-            await OneSignal.login(@json((string) session('supabase.user.id')));
-            OneSignal.User.addEmail(email);
+            await OneSignal.login(userId);
+            await OneSignal.User.addEmail(email);
             if (emailInput) emailInput.checked = true;
+            if (form) form.dataset.emailLinked = 'true';
             say(pushStatus, 'Your verified email address has been connected to Veyora notifications. Saving preferences…');
             savePreferences();
         } catch (error) {
@@ -197,44 +251,42 @@ document.addEventListener('DOMContentLoaded', () => {
         if (form.dataset.submitting === 'true') return;
         event.preventDefault();
         try {
-            const OneSignal = await waitForOneSignal();
-            if (emailInput?.checked && email) {
-                await OneSignal.login(@json((string) session('supabase.user.id')));
-                OneSignal.User.addEmail(email);
+            if (emailInput?.checked) {
+                if (!email || emailButton?.dataset.emailVerified !== 'true') {
+                    throw new Error('Verify your Veyora account email before enabling email notifications.');
+                }
+                if (form.dataset.emailLinked !== 'true') {
+                    const OneSignal = await waitForOneSignal();
+                    await OneSignal.login(userId);
+                    await OneSignal.User.addEmail(email);
+                    form.dataset.emailLinked = 'true';
+                }
             }
+
             if (pushInput?.checked) {
+                if (!window.isSecureContext || !('Notification' in window)) {
+                    throw new Error('Browser notifications require a supported browser and a secure HTTPS connection.');
+                }
+                if (Notification.permission === 'denied') {
+                    throw new Error('Browser permission is blocked. Change it in site settings before enabling push.');
+                }
                 if (Notification.permission !== 'granted') throw new Error('Enable browser permission using the “Enable browser alerts” button before saving push notifications.');
+                const OneSignal = await waitForOneSignal();
                 await OneSignal.User.PushSubscription.optIn();
-                if (OneSignal.User.PushSubscription.optedIn !== true) throw new Error('This device is not subscribed to Veyora browser alerts yet.');
-                if (pushPermissionConfirmed) pushPermissionConfirmed.value = '1';
+                if (!await waitForOptIn(OneSignal)) throw new Error('Browser permission is granted, but this browser is not subscribed to Veyora push.');
+                if (pushPermissionConfirmed?.value !== '1' || form.dataset.pushSubscriptionConfirmed !== 'true') {
+                    await savePushConfirmation(true, true);
+                    if (pushPermissionConfirmed) pushPermissionConfirmed.value = '1';
+                    form.dataset.pushSubscriptionConfirmed = 'true';
+                }
+            } else if (pushPermissionConfirmed) {
+                pushPermissionConfirmed.value = '0';
             }
+
             form.dataset.submitting = 'true';
             HTMLFormElement.prototype.submit.call(form);
         } catch (error) {
             say(pushStatus, error.message || 'We could not save your notification preferences.');
-        }
-    });
-
-    testButton?.addEventListener('click', async () => {
-        testButton.disabled = true;
-        say(testResult, 'Sending a test notification…');
-        try {
-            const response = await fetch(testButton.dataset.url, {
-                method:'POST', credentials:'same-origin',
-                headers:{'Accept':'application/json','X-CSRF-TOKEN':csrf}
-            });
-            const result = await response.json();
-            const channels = result.channels || {};
-            say(testResult, [
-                result.message || 'Test completed.',
-                'In-app: ' + (channels.in_app ? 'working' : 'not delivered'),
-                'Browser push: ' + (channels.push === true ? 'sent' : channels.push === false ? 'not sent — check browser subscription and OneSignal setup' : 'not enabled'),
-                'Email: ' + (channels.email === true ? 'sent' : channels.email === false ? 'not sent — check OneSignal email setup and sender verification' : 'not enabled')
-            ].join(' · '));
-        } catch (error) {
-            say(testResult, 'The test could not be completed. Refresh the page and try again.');
-        } finally {
-            testButton.disabled = false;
         }
     });
 });
