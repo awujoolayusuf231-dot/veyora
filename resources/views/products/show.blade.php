@@ -32,7 +32,7 @@
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <div><p class="text-xs font-bold uppercase tracking-wide text-slate-400">Seller</p><h2 class="mt-1 font-extrabold">{{ $sellerProfile['business_name'] }}</h2></div>
                 @if(count($sellerReviews))
-                    <div class="text-right"><p class="text-lg font-black text-slate-900">{{ number_format($sellerRatingAverage,1) }} <span class="text-amber-500">★</span></p><p class="text-xs text-slate-500">{{ count($sellerReviews) }} verified buyer review(s)</p></div>
+                    <div class="text-right"><p class="text-2xl leading-none tracking-wide text-amber-500" aria-label="Average seller rating {{ number_format($sellerRatingAverage,1) }} out of 5"><span class="relative inline-block text-slate-300">★★★★★<span class="absolute left-0 top-0 overflow-hidden text-amber-500" style="width: {{ ($sellerRatingAverage / 5) * 100 }}%">★★★★★</span></span></p><p class="text-xs text-slate-500">{{ count($sellerReviews) }} verified buyer review(s)</p></div>
                 @else
                     <p class="text-xs text-slate-500">No verified seller reviews yet</p>
                 @endif
