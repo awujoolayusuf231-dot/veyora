@@ -513,9 +513,12 @@ class AdminController extends Controller
         $data = $request->validate([
             'status'=>'required|in:processing,shipped,delivered,cancelled',
             'delivery_fee_on_arrival'=>['nullable','numeric','min:0','max:1000000000'],
+            'delivery_provider'=>'nullable|string|max:120',
+            'delivery_assigned_name'=>'nullable|string|max:120',
+            'delivery_assigned_phone'=>'nullable|string|max:30',
         ]);
         try {
-            $orders = $db->select('orders', ['select'=>'id,payment_status','id'=>'eq.'.$id,'limit'=>1], $this->token());
+            $orders = $db->select('orders', ['select'=>'id,customer_id,order_number,payment_status,delivery_fee_on_arrival,delivery_provider,delivery_assigned_name,delivery_assigned_phone','id'=>'eq.'.$id,'limit'=>1], $this->token());
             $order = $orders[0] ?? null;
             abort_unless($order, 404);
             if (in_array($data['status'], ['processing','shipped','delivered'], true) && ($order['payment_status'] ?? '') !== 'paid') {
@@ -523,16 +526,50 @@ class AdminController extends Controller
             }
 
             $update = ['status'=>$data['status'],'updated_at'=>now()->toIso8601String()];
-            if ($request->filled('delivery_fee_on_arrival')) {
+            $deliveryFields = ['delivery_fee_on_arrival','delivery_provider','delivery_assigned_name','delivery_assigned_phone'];
+            $deliveryChanged = false;
+            foreach (['delivery_provider','delivery_assigned_name','delivery_assigned_phone'] as $field) {
+                if ($request->exists($field)) {
+                    $value = trim((string)($data[$field] ?? ''));
+                    $update[$field] = $value !== '' ? $value : null;
+                    $deliveryChanged = $deliveryChanged || (($order[$field] ?? null) !== $update[$field]);
+                }
+            }
+            if ($request->exists('delivery_fee_on_arrival') && $data['delivery_fee_on_arrival'] !== null) {
                 if (($order['payment_status'] ?? '') !== 'paid') {
                     return back()->withErrors(['admin'=>'Confirm the product payment before recording the agreed delivery fee.']);
                 }
                 $fee = round((float)$data['delivery_fee_on_arrival'], 2);
                 $update['delivery_fee_on_arrival'] = $fee;
                 $update['delivery_fee_collection_status'] = $fee > 0 ? 'pending' : 'not_due';
+                $deliveryChanged = $deliveryChanged || round((float)($order['delivery_fee_on_arrival'] ?? 0),2) !== $fee;
+            }
+            if ($deliveryChanged && ($order['payment_status'] ?? '') !== 'paid') {
+                return back()->withErrors(['admin'=>'Assign a delivery partner and confirm the delivery fee only after product payment is confirmed.']);
             }
 
             $db->update('orders', ['id'=>'eq.'.$id], $update, $this->token());
+            if ($deliveryChanged) {
+                $provider = trim((string)($update['delivery_provider'] ?? $order['delivery_provider'] ?? ''));
+                $driver = trim((string)($update['delivery_assigned_name'] ?? $order['delivery_assigned_name'] ?? ''));
+                $phone = trim((string)($update['delivery_assigned_phone'] ?? $order['delivery_assigned_phone'] ?? ''));
+                $fee = (float)($update['delivery_fee_on_arrival'] ?? $order['delivery_fee_on_arrival'] ?? 0);
+                $message = 'Your delivery details have been updated.';
+                if ($provider !== '') $message .= ' Logistics: '.$provider.'.';
+                if ($driver !== '') $message .= ' Assigned contact: '.$driver.'.';
+                if ($phone !== '') $message .= ' Phone: '.$phone.'.';
+                $message .= $fee > 0
+                    ? ' Delivery fee payable directly on arrival: NGN '.number_format($fee,2).'.'
+                    : ' No delivery fee has been recorded yet; please confirm with the assigned delivery contact.';
+                app(\App\Services\NotificationService::class)->notify(
+                    (string)$order['customer_id'],
+                    'Delivery partner and fee update · '.$order['order_number'],
+                    $message,
+                    'shipping',
+                    route('orders.show',$id),
+                    'delivery-assignment:'.$id.':'.hash('sha256',json_encode($update))
+                );
+            }
             return back()->with('status', 'Order status and delivery details updated.');
         } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
     }
