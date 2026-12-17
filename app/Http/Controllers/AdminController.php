@@ -508,7 +508,7 @@ class AdminController extends Controller
         }
     }
 
-    public function updateOrder(Request $request, string $id, SupabaseData $db): RedirectResponse
+    public function updateOrder(Request $request, string $id, SupabaseData $db, NotificationService $notifications): RedirectResponse
     {
         $data = $request->validate([
             'status'=>'required|in:processing,shipped,delivered,cancelled',
@@ -518,7 +518,7 @@ class AdminController extends Controller
             'delivery_assigned_phone'=>'nullable|string|max:30',
         ]);
         try {
-            $orders = $db->select('orders', ['select'=>'id,customer_id,order_number,payment_status,delivery_fee_on_arrival,delivery_provider,delivery_assigned_name,delivery_assigned_phone','id'=>'eq.'.$id,'limit'=>1], $this->token());
+            $orders = $db->select('orders', ['select'=>'id,customer_id,order_number,payment_status,status,delivery_fee_on_arrival,delivery_provider,delivery_assigned_name,delivery_assigned_phone','id'=>'eq.'.$id,'limit'=>1], $this->token());
             $order = $orders[0] ?? null;
             abort_unless($order, 404);
             if (in_array($data['status'], ['processing','shipped','delivered'], true) && ($order['payment_status'] ?? '') !== 'paid') {
@@ -526,7 +526,6 @@ class AdminController extends Controller
             }
 
             $update = ['status'=>$data['status'],'updated_at'=>now()->toIso8601String()];
-            $deliveryFields = ['delivery_fee_on_arrival','delivery_provider','delivery_assigned_name','delivery_assigned_phone'];
             $deliveryChanged = false;
             foreach (['delivery_provider','delivery_assigned_name','delivery_assigned_phone'] as $field) {
                 if ($request->exists($field)) {
@@ -549,6 +548,30 @@ class AdminController extends Controller
             }
 
             $db->update('orders', ['id'=>'eq.'.$id], $update, $this->token());
+
+            $statusMessage = 'Order status and delivery details updated.';
+            $previousStatus = (string) ($order['status'] ?? '');
+            if ($previousStatus !== $data['status']) {
+                $messages = [
+                    'processing' => ['Order is being prepared', 'Your order is now being prepared.', 'order'],
+                    'shipped' => ['Your order has shipped', 'Your order is on its way.', 'shipping'],
+                    'delivered' => ['Your order was delivered', 'Your order has been marked as delivered.', 'shipping'],
+                    'cancelled' => ['Your order was cancelled', 'Your order has been cancelled. Contact support if you need help.', 'order'],
+                ];
+                [$title, $message, $type] = $messages[$data['status']];
+                $delivery = $notifications->notify(
+                    (string) $order['customer_id'],
+                    $title,
+                    $message.' Order '.$order['order_number'].'.',
+                    $type,
+                    route('orders.show', $id),
+                    'order-status:'.$id.':'.$previousStatus.':'.$data['status']
+                );
+                if (($delivery['in_app']['status'] ?? null) !== 'created') {
+                    $statusMessage .= ' The in-app notification could not be saved; check application logs.';
+                }
+            }
+
             if ($deliveryChanged) {
                 $provider = trim((string)($update['delivery_provider'] ?? $order['delivery_provider'] ?? ''));
                 $driver = trim((string)($update['delivery_assigned_name'] ?? $order['delivery_assigned_name'] ?? ''));
@@ -561,7 +584,7 @@ class AdminController extends Controller
                 $message .= $fee > 0
                     ? ' Delivery fee payable directly on arrival: NGN '.number_format($fee,2).'.'
                     : ' No delivery fee has been recorded yet; please confirm with the assigned delivery contact.';
-                app(\App\Services\NotificationService::class)->notify(
+                $notifications->notify(
                     (string)$order['customer_id'],
                     'Delivery partner and fee update · '.$order['order_number'],
                     $message,
@@ -570,7 +593,8 @@ class AdminController extends Controller
                     'delivery-assignment:'.$id.':'.hash('sha256',json_encode($update))
                 );
             }
-            return back()->with('status', 'Order status and delivery details updated.');
+
+            return back()->with('status', $statusMessage);
         } catch (RuntimeException $e) { return back()->withErrors(['admin'=>$e->getMessage()]); }
     }
 }
