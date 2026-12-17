@@ -51,6 +51,19 @@
     @endif
 </head>
 <body class="veyora-body min-h-screen antialiased">
+<div class="veyora-splash" id="veyora-splash" aria-hidden="true">
+    <div class="veyora-splash-glow"></div>
+    <div class="veyora-splash-content">
+        <div class="veyora-splash-mark"><span>V</span><i></i></div>
+        <p class="veyora-splash-overline">WELCOME TO A BIGGER WORLD OF FINDS</p>
+        <h1>VEYORA<span>MARKET</span></h1>
+        <p class="veyora-splash-tagline">SHOP LOCAL. <b>DISCOVER GLOBAL.</b></p>
+        <div class="veyora-splash-loader"><span></span></div>
+        <small>YOUR NEXT GREAT FIND STARTS HERE</small>
+    </div>
+    <div class="veyora-splash-index">V / M <span>EST. FOR DISCOVERY</span></div>
+</div>
+<div class="veyora-navigation-progress" id="veyora-navigation-progress" aria-hidden="true"><span></span></div>
 @php($role = session('supabase.profile.role'))
 @php($notificationUnread = (int) session('notification_unread_count', 0))
 <div class="announcement-bar"><div class="announcement-inner"><span><i class="announcement-dot"></i> A world of good finds, in one place</span><a href="https://wa.me/{{ config('marketplace.whatsapp') }}" target="_blank" rel="noopener">Need help? Chat with us <b>↗</b></a></div></div>
