@@ -50,4 +50,29 @@ class SupabaseDataTest extends TestCase
 
         app(SupabaseData::class)->count('user_notifications', ['select' => 'id'], 'buyer-access-token');
     }
+    public function test_admin_delete_uses_server_credentials_and_applies_exact_filters(): void
+    {
+        config([
+            'supabase.url' => 'https://veyora-test.supabase.co',
+            'supabase.secret_key' => 'test-service-role-key',
+        ]);
+        Http::fake([
+            'https://veyora-test.supabase.co/rest/v1/orders*' => Http::response([['id' => 'order-1']], 200),
+        ]);
+
+        $deleted = app(SupabaseData::class)->adminDelete('orders', [
+            'id' => 'eq.order-1',
+            'customer_id' => 'eq.buyer-1',
+            'payment_status' => 'eq.pending',
+        ]);
+
+        $this->assertSame([['id' => 'order-1']], $deleted);
+        Http::assertSent(fn ($request) => $request->method() === 'DELETE'
+            && $request->hasHeader('apikey', 'test-service-role-key')
+            && str_contains($request->url(), 'id=eq.order-1')
+            && str_contains($request->url(), 'customer_id=eq.buyer-1')
+            && str_contains($request->url(), 'payment_status=eq.pending')
+        );
+    }
+
 }

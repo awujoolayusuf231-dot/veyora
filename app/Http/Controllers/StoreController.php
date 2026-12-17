@@ -123,7 +123,7 @@ class StoreController extends Controller
             'shipping_fee_ngn'=>(float)($product['shipping_fee_ngn'] ?? 0),
         ];
         session(['cart'=>$cart]);
-        session()->forget(['checkout.shipping_quote','checkout.shipping_details']);
+        session()->forget(['checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
         return redirect()->route('cart.index')->with('status','Added to your cart.');
     }
 
@@ -131,8 +131,11 @@ class StoreController extends Controller
 
     public function updateCart(Request $request): RedirectResponse
     {
-        $data = $request->validate(['items'=>['required','array'],'items.*'=>['integer','min:0','max:20']]);
+        $data = $request->validate(['items'=>['required','array'],'items.*'=>['integer','min:0','max:20'],'remove_item'=>['nullable','string','max:300']]);
         $cart = session('cart', []);
+        if (!empty($data['remove_item']) && isset($cart[$data['remove_item']])) {
+            unset($cart[$data['remove_item']]);
+        }
         foreach ($data['items'] as $id=>$quantity) {
             if (!isset($cart[$id])) continue;
             if ($quantity > (int)($cart[$id]['available_stock'] ?? 20)) {
@@ -141,8 +144,45 @@ class StoreController extends Controller
             if ($quantity === 0) unset($cart[$id]); else $cart[$id]['quantity']=$quantity;
         }
         session(['cart'=>$cart]);
-        session()->forget(['checkout.shipping_quote','checkout.shipping_details']);
+        session()->forget(['checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
         return back()->with('status','Cart updated. Recalculate shipping before checkout.');
+    }
+
+    public function clearCart(): RedirectResponse
+    {
+        session()->forget(['cart','checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
+        return redirect()->route('cart.index')->with('status','Your cart has been cleared.');
+    }
+
+    public function deletePendingOrder(string $id, SupabaseData $db): RedirectResponse
+    {
+        $userId = (string) session('supabase.user.id', '');
+        $orders = $db->adminSelect('orders', [
+            'select'=>'id,customer_id,status,payment_status,payment_authorization_url,payment_reference',
+            'id'=>'eq.'.$id, 'customer_id'=>'eq.'.$userId, 'limit'=>1,
+        ]);
+        $order = $orders[0] ?? null;
+        abort_unless($order, 404);
+
+        if (($order['status'] ?? '') !== 'pending' || ($order['payment_status'] ?? '') !== 'pending') {
+            return back()->withErrors(['order'=>'Only unpaid pending orders can be removed. Paid and active orders are protected.']);
+        }
+
+        // An active Paystack authorization URL can still be used to complete payment.
+        // Keep the order intact until the payment link is no longer active.
+        if (!empty($order['payment_authorization_url'])) {
+            return back()->withErrors(['order'=>'This checkout still has an active Paystack payment link. Do not delete it while payment may still be completed.']);
+        }
+
+        $deleted = $db->adminDelete('orders', [
+            'id'=>'eq.'.$id,
+            'customer_id'=>'eq.'.$userId,
+            'status'=>'eq.pending',
+            'payment_status'=>'eq.pending',
+        ]);
+        if (!$deleted) return back()->withErrors(['order'=>'This order could not be removed. Refresh and try again.']);
+
+        return redirect()->route('account')->with('status','Unpaid pending order removed.');
     }
 
     public function checkout(): View|RedirectResponse
@@ -470,7 +510,7 @@ class StoreController extends Controller
     public function order(string $id, SupabaseData $db): View
     {
         $token = session('supabase.access_token');
-        $orders = $db->select('orders', ['select'=>'*','id'=>'eq.'.$id,'limit'=>1], $token);
+        $orders = $db->select('orders', ['select'=>'*','id'=>'eq.'.$id,'customer_id'=>'eq.'.(string) session('supabase.user.id'),'limit'=>1], $token);
         abort_unless($orders, 404);
         $items = $db->select('order_items', ['select'=>'*','order_id'=>'eq.'.$id], $token);
         $shipments = $db->select('shipments', ['select'=>'id,carrier,tracking_number,tracking_url,status,shipped_at,delivered_at,estimated_delivery_at,updated_at','order_id'=>'eq.'.$id,'order'=>'created_at.asc'], $token);

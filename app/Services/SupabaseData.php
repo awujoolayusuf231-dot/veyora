@@ -65,6 +65,14 @@ class SupabaseData
         return $response->json() ?? [];
     }
 
+    public function adminDelete(string $table, array $query): array
+    {
+        if (!preg_match('/^[a-zA-Z0-9_]+$/', $table)) throw new RuntimeException('Invalid table name.');
+        $response = $this->request(null, true)->withOptions(['query'=>$query])->delete(rtrim(config('supabase.url'), '/').'/rest/v1/'.$table);
+        if ($response->failed()) throw new RuntimeException($response->json('message') ?? 'Could not delete '.$table.'.');
+        return $response->json() ?? [];
+    }
+
     public function adminInsert(string $table, array $payload): array
     {
         $response = $this->request(null, true)->post(rtrim(config('supabase.url'), '/').'/rest/v1/'.$table, $payload);

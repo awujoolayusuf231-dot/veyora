@@ -22,6 +22,7 @@ Route::post('/payments/paystack/webhook', [PaystackController::class,'webhook'])
 Route::get('/products',[StoreController::class,'products'])->name('products.index');
 Route::get('/products/{slug}',[StoreController::class,'show'])->name('products.show');
 Route::get('/cart',[StoreController::class,'cart'])->name('cart.index');
+Route::post('/cart/clear',[StoreController::class,'clearCart'])->middleware('throttle:10,1')->name('cart.clear');
 Route::post('/cart/{id}',[StoreController::class,'addToCart'])->name('cart.add');
 Route::patch('/cart',[StoreController::class,'updateCart'])->name('cart.update');
 Route::middleware('supabase.guest')->group(function(){
@@ -48,6 +49,7 @@ Route::middleware('supabase.auth')->group(function(){
  Route::post('/checkout/shipping-quote',[StoreController::class,'quoteShipping'])->name('checkout.shipping-quote');
  Route::post('/checkout',[StoreController::class,'placeOrder'])->name('checkout.place');
  Route::get('/orders/{id}',[StoreController::class,'order'])->name('orders.show');
+ Route::delete('/orders/{id}',[StoreController::class,'deletePendingOrder'])->whereUuid('id')->middleware('throttle:5,1')->name('orders.destroy');
  Route::post('/orders/{id}/restore-cart',[StoreController::class,'restoreAbandonedCart'])->whereUuid('id')->middleware('throttle:10,1')->name('orders.restore-cart');
 });
 Route::middleware('supabase.auth:supplier,admin')->prefix('supplier')->name('supplier.')->group(function(){

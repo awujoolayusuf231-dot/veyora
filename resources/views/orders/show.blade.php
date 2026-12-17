@@ -14,6 +14,14 @@
             <form method="POST" action="{{ route('orders.restore-cart',$order['id']) }}" class="mt-3">@csrf<button type="submit" class="rounded-full bg-emerald-800 px-5 py-2.5 text-xs font-extrabold text-white">Restore items to my cart ↗</button></form>
         </div>
         @endif
+        @if(($order['payment_status'] ?? '') === 'pending' && ($order['status'] ?? '') === 'pending' && empty($order['payment_authorization_url']))
+            <form method="POST" action="{{ route('orders.destroy',$order['id']) }}" class="mt-4" onsubmit="return confirm('Permanently remove this unpaid pending order?')">
+                @csrf @method('DELETE')
+                <button type="submit" class="rounded-full border border-rose-200 px-4 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-50">Delete unpaid order</button>
+            </form>
+        @elseif(($order['payment_status'] ?? '') === 'pending' && ($order['status'] ?? '') === 'pending')
+            <p class="mt-4 text-xs text-slate-500">This checkout has an active payment link, so it cannot be deleted while payment may still be completed.</p>
+        @endif
         <div class="mt-6 divide-y divide-slate-100">
             @foreach($items as $item)
             <div class="flex justify-between gap-4 py-3 text-sm"><span class="min-w-0">{{ $item['product_name'] }} <span class="text-slate-400">× {{ $item['quantity'] }}</span>@if(!empty($item['selected_variant_name']))<small class="mt-1 block text-slate-500">Option: {{ $item['selected_variant_name'] }} @if(!empty($item['supplier_sku']))· {{ $item['supplier_sku'] }}@endif</small>@endif</span><strong class="shrink-0">₦{{ number_format((float)$item['line_total'],2) }}</strong></div>
