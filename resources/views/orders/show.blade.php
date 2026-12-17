@@ -34,6 +34,15 @@
         @if(str_contains((string)($order['shipping_estimate'] ?? ''), 'confirmed by Veyora logistics'))
             <div class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">Your delivery fee has not been added to the online payment. Veyora logistics will contact you to confirm the delivery cost before dispatch.</div>
         @endif
+        @if(!empty($order['delivery_provider']) || !empty($order['delivery_assigned_name']) || !empty($order['delivery_assigned_phone']))
+            <div class="mt-3 rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-sm text-emerald-950">
+                <p class="font-extrabold">Your assigned delivery contact</p>
+                @if(!empty($order['delivery_provider']))<p class="mt-1">Logistics: {{ $order['delivery_provider'] }}</p>@endif
+                @if(!empty($order['delivery_assigned_name']))<p>Driver / contact: {{ $order['delivery_assigned_name'] }}</p>@endif
+                @if(!empty($order['delivery_assigned_phone']))<p>Phone: <a class="font-bold underline" href="tel:{{ $order['delivery_assigned_phone'] }}">{{ $order['delivery_assigned_phone'] }}</a></p>@endif
+                @if((float)($order['delivery_fee_on_arrival'] ?? 0) > 0)<p class="mt-1 font-bold">Agreed delivery fee: ₦{{ number_format((float)$order['delivery_fee_on_arrival'],2) }} · Pay directly on arrival.</p>@else<p class="mt-1 text-xs">The delivery fee has not been confirmed yet. Your assigned contact will agree the amount with you before dispatch.</p>@endif
+            </div>
+        @endif
         @if(!empty($order['shipping_estimate']))<p class="text-xs text-slate-500">Estimated transit: {{ $order['shipping_estimate'] }}</p>@endif</div><div class="mt-4 flex justify-between border-t border-slate-200 pt-4 text-lg font-black"><span>Order total</span><span>₦{{ number_format((float)$order['total'],2) }}</span></div>
     </section>
 
@@ -62,6 +71,40 @@
         @if(count($cjFulfilments) === 0)<div class="mt-5 rounded-2xl border border-dashed border-slate-200 p-5 text-sm text-slate-500">Your order is {{ $order['payment_status']==='paid'?'being prepared. Tracking details will appear here once a shipment is assigned.':'awaiting confirmed payment.' }}</div>@endif
         @endforelse
     </section>
+
+    @if(($order['payment_status'] ?? '') === 'paid' && ($order['status'] ?? '') === 'delivered')
+    <section class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8">
+        <div><p class="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-700">Verified delivery feedback</p><h2 class="mt-1 text-2xl font-black">Review your sellers</h2><p class="mt-2 text-sm text-slate-500">Only participants in this delivered order can leave feedback. Your registered name will be shown with your review.</p></div>
+        <div class="mt-5 space-y-4">
+            @foreach($sellerReviewTargets as $target)
+            <article class="rounded-2xl border border-slate-100 bg-slate-50 p-4">
+                <h3 class="font-extrabold">{{ $target['name'] }}</h3>
+                @if($target['reviewed'])
+                    <p class="mt-2 text-sm font-semibold text-emerald-800">You have already reviewed this seller for this order.</p>
+                @else
+                    <form method="POST" action="{{ route('orders.reviews.seller',[$order['id'],$target['id']]) }}" class="mt-3 space-y-3">
+                        @csrf
+                        <div><p class="text-xs font-bold text-slate-600">Tap a star to rate from 1 to 5</p><div data-star-picker class="mt-1 flex gap-1">
+                            <input type="hidden" name="rating" value="" required>
+                            @for($star=1;$star<=5;$star++)<button type="button" data-value="{{ $star }}" aria-label="{{ $star }} star{{ $star===1?'':'s' }}" onclick="const g=this.parentElement;g.querySelector('input[name=rating]').value=this.dataset.value;g.querySelectorAll('button[data-value]').forEach(b=>{const on=Number(b.dataset.value)<=Number(this.dataset.value);b.classList.toggle('text-amber-400',on);b.classList.toggle('text-slate-300',!on)});" class="text-3xl leading-none text-slate-300 transition hover:scale-110">★</button>@endfor
+                        </div></div>
+                        <label class="block text-xs font-semibold text-slate-600">Your experience (optional)<textarea name="review" rows="3" maxlength="2000" placeholder="Share honest feedback about this seller..." class="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"></textarea></label>
+                        <button class="rounded-full bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white">Submit verified review</button>
+                    </form>
+                @endif
+            </article>
+            @endforeach
+        </div>
+        <div class="mt-6 border-t border-slate-100 pt-5"><h3 class="font-extrabold">Reviews for this order</h3>
+            @forelse($orderReviews as $review)
+                <article class="mt-3 rounded-xl bg-slate-50 p-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2"><div><p class="font-bold">{{ $review['reviewer_name'] }}</p><p class="text-xs text-slate-500">{{ $review['reviewer_role']==='buyer'?'Buyer review':'Seller review' }} · {{ \Illuminate\Support\Carbon::parse($review['created_at'])->format('d M Y') }}</p></div><span class="text-lg tracking-wide text-amber-500" aria-label="{{ $review['rating'] }} out of 5 stars">{{ str_repeat('★',(int)$review['rating']) }}<span class="text-slate-300">{{ str_repeat('☆',5-(int)$review['rating']) }}</span></span></div>
+                    @if(!empty($review['review']))<p class="mt-2 text-sm leading-6 text-slate-700">{{ $review['review'] }}</p>@endif
+                </article>
+            @empty<p class="mt-2 text-sm text-slate-500">No reviews have been submitted for this order yet.</p>@endforelse
+        </div>
+    </section>
+    @endif
 
     <section class="rounded-3xl bg-slate-900 p-6 text-white sm:p-7"><p class="text-xs font-bold uppercase tracking-[.2em] text-emerald-300">Delivery address</p><p class="mt-2 font-bold">{{ $order['shipping_name'] }} · {{ $order['shipping_phone'] }}</p><p class="mt-1 text-sm text-slate-300">{{ $order['shipping_address'] }}, {{ $order['shipping_city'] }}, {{ $order['shipping_state'] }}@if(!empty($order['shipping_postal_code'])) {{ $order['shipping_postal_code'] }}@endif, {{ $order['shipping_country'] ?? 'Nigeria' }}</p><a href="{{ route('products.index') }}" class="mt-5 inline-block font-bold text-emerald-300">Continue shopping →</a></section>
 </div>
