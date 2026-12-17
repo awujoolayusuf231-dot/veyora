@@ -22,9 +22,9 @@ Route::post('/payments/paystack/webhook', [PaystackController::class,'webhook'])
 Route::get('/products',[StoreController::class,'products'])->name('products.index');
 Route::get('/products/{slug}',[StoreController::class,'show'])->name('products.show');
 Route::get('/cart',[StoreController::class,'cart'])->name('cart.index');
+Route::post('/cart/clear',[StoreController::class,'clearCart'])->middleware('throttle:10,1')->name('cart.clear');
 Route::post('/cart/{id}',[StoreController::class,'addToCart'])->name('cart.add');
 Route::patch('/cart',[StoreController::class,'updateCart'])->name('cart.update');
-Route::post('/cart/clear',[StoreController::class,'clearCart'])->middleware('throttle:10,1')->name('cart.clear');
 Route::middleware('supabase.guest')->group(function(){
  Route::get('/register',[AuthController::class,'showRegister'])->name('register');
  Route::post('/register',[AuthController::class,'register'])->middleware('throttle:5,1')->name('register.store');
