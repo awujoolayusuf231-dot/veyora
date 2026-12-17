@@ -16,6 +16,15 @@ class PaystackNotificationRetryTest extends TestCase
 
     private const SUPPLIER_ID = 'b0d479d0-4820-4b89-9d6f-4e9088af4622';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The webhook requires a configured secret before it will accept a signature.
+        // Use a fake test-only value; the gateway itself is mocked in these tests.
+        config(['paystack.secret_key' => 'sk_test_veyora_webhook_tests_only']);
+    }
+
     public function test_repeated_successful_payment_webhook_retries_idempotent_order_notifications(): void
     {
         $reference = 'paystack-reference-1001';
