@@ -5,7 +5,7 @@
     <a href="{{ route('products.index') }}" class="text-sm font-bold text-emerald-800">← Explore Veyora</a>
     <section class="mt-5 overflow-hidden rounded-3xl border border-emerald-100 bg-white">
         <div class="bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 px-6 py-10 text-white sm:px-10 sm:py-14">
-            <p class="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-200">VEYORA VERIFIED MARKETPLACE SELLER</p>
+            <p class="text-xs font-extrabold uppercase tracking-[.2em] text-emerald-200">SELLER STOREFRONT</p>
             <h1 class="mt-3 text-3xl font-black sm:text-5xl">{{ $store['business_name'] ?: 'Veyora Seller' }}</h1>
             <p class="mt-3 text-sm text-emerald-100">{{ $store['country'] ?: 'Marketplace seller' }} · {{ ucfirst($store['supplier_type'] ?: 'seller') }} seller</p>
             <div class="mt-5 flex flex-wrap items-center gap-3">
