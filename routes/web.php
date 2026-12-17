@@ -35,9 +35,11 @@ Route::middleware('supabase.auth')->group(function(){
  Route::post('/logout',[AuthController::class,'logout'])->name('logout');
  Route::get('/account',[AccountController::class,'index'])->name('account');
  Route::get('/notifications',[NotificationController::class,'index'])->name('notifications.index');
+ Route::get('/notifications/summary',[NotificationController::class,'summary'])->middleware('throttle:60,1')->name('notifications.summary');
  Route::post('/notifications/preferences',[NotificationController::class,'updatePreferences'])->name('notifications.preferences');
  Route::post('/notifications/test',[NotificationController::class,'testNotification'])->middleware('throttle:5,1')->name('notifications.test');
  Route::post('/notifications/push-permission',[NotificationController::class,'confirmPushPermission'])->name('notifications.push-permission');
+ Route::post('/notifications/{id}/open',[NotificationController::class,'open'])->whereUuid('id')->name('notifications.open');
  Route::post('/notifications/{id}/read',[NotificationController::class,'markRead'])->whereUuid('id')->name('notifications.read');
  Route::post('/notifications/read-all',[NotificationController::class,'markAllRead'])->name('notifications.read-all');
  Route::get('/seller/apply',[SellerApplicationController::class,'show'])->name('seller.application');

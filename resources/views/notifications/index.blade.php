@@ -8,8 +8,13 @@
         <p>Stay on top of orders, payments, deliveries and activity from your Veyora account.</p>
     </div>
     <div class="nc-hero-summary">
-        <div><strong>{{ count($notifications) }}</strong><span>Recent updates</span></div>
-        <div><strong>{{ count(array_filter($notifications, fn($n)=>empty($n['is_read']))) }}</strong><span>Unread</span></div>
+        @if($loadError)
+            <div><strong>—</strong><span>Notifications unavailable</span></div>
+            <div><strong>—</strong><span>Unread unavailable</span></div>
+        @else
+            <div><strong>{{ $totalCount }}</strong><span>Notifications</span></div>
+            <div><strong>{{ $unreadCount }}</strong><span>Unread</span></div>
+        @endif
     </div>
 </section>
 @if(session('status'))<div class="nc-alert nc-alert-success" role="status">{{ session('status') }}</div>@endif
@@ -20,28 +25,31 @@
         <span class="nc-heading-icon">⚙</span>
         <div><p class="nc-kicker">PREFERENCES</p><h2>Choose how we reach you</h2><p>Manage the alerts you receive from Veyora.</p></div>
     </div>
+    @if($preferencesError)<p class="nc-alert nc-alert-error" role="alert">{{ $preferencesError }}</p>@endif
     <form method="POST" action="{{ route('notifications.preferences') }}" id="veyora-notification-preferences" data-email-linked="{{ !empty($preferences['email_enabled']) ? 'true' : 'false' }}" class="nc-preferences-form">
         @csrf
         <input type="hidden" name="push_permission_confirmed" id="veyora-push-permission-confirmed" value="0">
-        <label class="nc-setting-row">
-            <span class="nc-setting-symbol">✉</span>
-            <span class="nc-setting-copy"><strong>Email notifications</strong><small>Order, payment and account updates sent to {{ session('supabase.user.email') }}.</small></span>
-            <span class="nc-switch"><input type="checkbox" name="email_enabled" value="1" @checked($preferences['email_enabled'] ?? false)><i></i></span>
-        </label>
-        <label class="nc-setting-row">
-            <span class="nc-setting-symbol">♧</span>
-            <span class="nc-setting-copy"><strong>Browser notifications</strong><small>Get alerts on this device when Veyora is not open.</small></span>
-            <span class="nc-switch"><input type="checkbox" name="push_enabled" value="1" @checked($preferences['push_enabled'] ?? false)><i></i></span>
-        </label>
-        <label class="nc-setting-row">
-            <span class="nc-setting-symbol">✳</span>
-            <span class="nc-setting-copy"><strong>News and offers</strong><small>Optional product news, new arrivals and marketplace offers.</small></span>
-            <span class="nc-switch"><input type="checkbox" name="marketing_email_enabled" value="1" @checked($preferences['marketing_email_enabled'] ?? false)><i></i></span>
-        </label>
-        <div class="nc-form-footer">
-            <p>Essential transactional alerts remain available in your Veyora inbox.</p>
-            <button class="nc-primary-button" type="submit">Save preferences <span>↗</span></button>
-        </div>
+        <fieldset @disabled($preferencesError) class="nc-preferences-fieldset">
+            <label class="nc-setting-row">
+                <span class="nc-setting-symbol">✉</span>
+                <span class="nc-setting-copy"><strong>Email notifications</strong><small>Order, payment and account updates sent to {{ session('supabase.user.email') }}.</small></span>
+                <span class="nc-switch"><input type="checkbox" name="email_enabled" value="1" @checked($preferences['email_enabled'] ?? false)><i></i></span>
+            </label>
+            <label class="nc-setting-row">
+                <span class="nc-setting-symbol">♧</span>
+                <span class="nc-setting-copy"><strong>Browser notifications</strong><small>Get alerts on this device when Veyora is not open.</small></span>
+                <span class="nc-switch"><input type="checkbox" name="push_enabled" value="1" @checked($preferences['push_enabled'] ?? false)><i></i></span>
+            </label>
+            <label class="nc-setting-row">
+                <span class="nc-setting-symbol">✳</span>
+                <span class="nc-setting-copy"><strong>News and offers</strong><small>Optional product news, new arrivals and marketplace offers.</small></span>
+                <span class="nc-switch"><input type="checkbox" name="marketing_email_enabled" value="1" @checked($preferences['marketing_email_enabled'] ?? false)><i></i></span>
+            </label>
+            <div class="nc-form-footer">
+                <p>Essential transactional alerts remain available in your Veyora inbox.</p>
+                <button class="nc-primary-button" type="submit">Save preferences <span>↗</span></button>
+            </div>
+        </fieldset>
     </form>
     <div class="nc-channel-actions">
         <button type="button" id="veyora-push-enable" class="nc-secondary-button">Enable browser alerts</button>
@@ -58,30 +66,59 @@
 <section class="nc-inbox-card">
     <div class="nc-inbox-heading">
         <div><p class="nc-kicker">YOUR ACTIVITY</p><h2>Notification inbox</h2><p>Updates from your orders and account, all in one place.</p></div>
-        <form method="POST" action="{{ route('notifications.read-all') }}">@csrf<button class="nc-mark-all" type="submit">Mark all as read</button></form>
+        @if($unreadCount > 0)
+            <form method="POST" action="{{ route('notifications.read-all') }}">@csrf<button class="nc-mark-all" type="submit">Mark all as read</button></form>
+        @endif
     </div>
-    <div class="nc-filter-bar" role="group" aria-label="Filter notifications">
-        <button type="button" class="nc-filter active" data-notification-filter="all" aria-pressed="true">All updates</button>
-        <button type="button" class="nc-filter" data-notification-filter="unread" aria-pressed="false">Unread</button>
-        <span>{{ count(array_filter($notifications, fn($n)=>empty($n['is_read']))) }} unread</span>
-    </div>
-    <div class="nc-notification-list">
-    @forelse($notifications as $notification)
-        <article class="nc-notification-item {{ $notification['is_read'] ? 'is-read' : 'is-unread' }}" data-notification-item data-read="{{ $notification['is_read'] ? 'true' : 'false' }}">
-            <span class="nc-notification-icon nc-icon-{{ $notification['type'] ?? 'general' }}">{{ match($notification['type'] ?? 'general') { 'payment'=>'₦', 'shipping'=>'↗', 'order'=>'▣', 'refund'=>'↩', 'supplier'=>'◇', default=>'✳' } }}</span>
-            <div class="nc-notification-body">
-                <div class="nc-notification-title"><strong>{{ $notification['title'] }}</strong><time>{{ \Illuminate\Support\Carbon::parse($notification['created_at'])->diffForHumans() }}</time></div>
-                <p>{{ $notification['message'] }}</p>
-                <div class="nc-item-actions">
-                    @if(!empty($notification['action_url']))<a href="{{ $notification['action_url'] }}">View details ↗</a>@endif
-                    @unless($notification['is_read'])<form method="POST" action="{{ route('notifications.read',$notification['id']) }}">@csrf<button type="submit">Mark as read</button></form>@endunless
+    <nav class="nc-filter-bar" aria-label="Filter notifications">
+        <a class="nc-filter {{ $filter === 'all' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'all']) }}" @if($filter === 'all') aria-current="page" @endif>All @unless($loadError)<span>{{ $totalCount }}</span>@endunless</a>
+        <a class="nc-filter {{ $filter === 'unread' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'unread']) }}" @if($filter === 'unread') aria-current="page" @endif>Unread @unless($loadError)<span>{{ $unreadCount }}</span>@endunless</a>
+        <a class="nc-filter {{ $filter === 'read' ? 'active' : '' }}" href="{{ route('notifications.index', ['filter' => 'read']) }}" @if($filter === 'read') aria-current="page" @endif>Read @unless($loadError)<span>{{ $readCount }}</span>@endunless</a>
+        @unless($loadError)<span class="nc-unread-total">{{ $unreadCount }} unread</span>@endunless
+    </nav>
+    <div class="nc-notification-list" aria-live="polite">
+    @if($loadError)
+        <div class="nc-empty-state nc-error-state" role="alert"><span>!</span><h3>Notifications unavailable</h3><p>{{ $loadError }}</p><a href="{{ route('notifications.index', ['filter' => $filter, 'page' => $page]) }}">Try again</a></div>
+    @elseif(count($notifications) === 0)
+        <div class="nc-empty-state">
+            <span>✳</span>
+            <h3>{{ $filter === 'unread' ? 'You have no unread notifications.' : ($filter === 'read' ? 'No read notifications yet.' : "You're all caught up.") }}</h3>
+            <p>{{ $filter === 'all' ? "When something happens with your orders or account, you'll find the update here." : 'Change the filter to see other notifications.' }}</p>
+            @if($filter === 'all')<small>Use “Send test” above to check your notification setup.</small>@endif
+        </div>
+    @else
+        @foreach($notifications as $notification)
+            @php($notificationType = in_array($notification['type'] ?? 'general', ['general','order','payment','shipping','refund','supplier','subscription','system','message','product','review','account'], true) ? ($notification['type'] ?? 'general') : 'general')
+            <article class="nc-notification-item {{ !empty($notification['is_read']) ? 'is-read' : 'is-unread' }}">
+                <span class="nc-notification-icon nc-icon-{{ $notificationType }}" aria-hidden="true">{{ match($notificationType) { 'payment'=>'₦', 'shipping'=>'↗', 'order'=>'▣', 'refund'=>'↩', 'supplier'=>'◇', 'subscription'=>'↻', 'message'=>'✉', 'product'=>'◇', 'review'=>'★', 'account'=>'◉', default=>'✳' } }}</span>
+                <div class="nc-notification-body">
+                    <div class="nc-notification-title">
+                        <form method="POST" action="{{ route('notifications.open', $notification['id']) }}" class="nc-open-notification-form">
+                            @csrf
+                            <button type="submit" class="nc-open-notification">
+                                <strong>{{ $notification['title'] }}</strong>
+                                <span class="nc-notification-message">{{ $notification['message'] }}</span>
+                            </button>
+                        </form>
+                        <time datetime="{{ \Illuminate\Support\Carbon::parse($notification['created_at'])->toIso8601String() }}">{{ \Illuminate\Support\Carbon::parse($notification['created_at'])->diffForHumans() }}</time>
+                    </div>
+                    @if(empty($notification['is_read']))
+                        <div class="nc-item-actions">
+                            <form method="POST" action="{{ route('notifications.read', $notification['id']) }}">@csrf<button type="submit">Mark as read</button></form>
+                        </div>
+                    @endif
                 </div>
-            </div>
-            @unless($notification['is_read'])<span class="nc-unread-dot" aria-label="Unread"></span>@endunless
-        </article>
-    @empty
-        <div class="nc-empty-state"><span>✳</span><h3>You're all caught up.</h3><p>When something happens with your orders or account, you'll find the update here.</p><small>Use “Send test” above to check your notification setup.</small></div>
-    @endforelse
+                @if(empty($notification['is_read']))<span class="nc-unread-dot" aria-label="Unread"></span>@endif
+            </article>
+        @endforeach
+        @if($page > 1 || $hasMore)
+            <nav class="nc-pagination" aria-label="Notification pages">
+                @if($page > 1)<a href="{{ route('notifications.index', ['filter' => $filter, 'page' => $page - 1]) }}">← Newer</a>@else<span></span>@endif
+                <span>Page {{ $page }}</span>
+                @if($hasMore)<a href="{{ route('notifications.index', ['filter' => $filter, 'page' => $page + 1]) }}">Older →</a>@endif
+            </nav>
+        @endif
+    @endif
     </div>
 </section>
 

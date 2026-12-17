@@ -34,4 +34,16 @@ class NotificationServiceTest extends TestCase
             && ($request['include_aliases']['external_id'][0] ?? null)==='buyer-1');
         Http::assertSentCount(1);
     }
+
+    public function test_supported_activity_types_are_preserved(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('adminInsert')
+            ->once()
+            ->with('user_notifications', Mockery::on(fn ($row) => $row['type'] === 'review'))
+            ->andReturn([]);
+        $db->shouldReceive('adminSelect')->once()->andReturn([]);
+
+        (new NotificationService($db))->notify('buyer-1', 'A review was posted', 'A buyer reviewed your product.', 'review');
+    }
 }

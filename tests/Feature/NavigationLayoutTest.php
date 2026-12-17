@@ -31,7 +31,8 @@ class NavigationLayoutTest extends TestCase
         $drawer = $this->drawerHtml();
 
         $this->assertStringContainsString('Notifications', $drawer);
-        $this->assertStringContainsString('class="mobile-drawer-count">4</b>', $drawer);
+        $this->assertStringContainsString('class="mobile-drawer-count" data-notification-drawer-count', $drawer);
+        $this->assertStringContainsString('>4</b>', $drawer);
         $this->assertStringContainsString('My account', $drawer);
         $this->assertStringContainsString('My orders', $drawer);
         $this->assertStringContainsString(route('account').'#orders', $drawer);
@@ -76,6 +77,22 @@ class NavigationLayoutTest extends TestCase
         ])->get('/cart')->assertOk()->getContent();
 
         $this->assertStringContainsString('<span>Bag</span><b>5</b>', $content);
+    }
+
+    public function test_authenticated_desktop_and_mobile_headers_expose_the_notification_dropdown(): void
+    {
+        $content = $this->withSession([
+            'supabase' => [
+                'user' => ['id' => 'buyer-1', 'email' => 'buyer@example.test'],
+                'profile' => ['role' => 'customer'],
+            ],
+            'notification_unread_count' => 4,
+        ])->get('/cart')->assertOk()->getContent();
+
+        $this->assertSame(2, substr_count($content, 'data-notification-menu'));
+        $this->assertSame(2, substr_count($content, 'data-notification-count'));
+        $this->assertStringContainsString('4 unread notifications', $content);
+        $this->assertStringContainsString('class="mobile-header-actions"', $content);
     }
 
     private function drawerHtml(): string

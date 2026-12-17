@@ -67,7 +67,7 @@
         <form action="{{ route('products.index') }}" method="GET" class="desktop-search"><span class="search-icon">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button>Search <span>↗</span></button></form>
         <div class="desktop-actions">
             @if(session()->has('supabase.user.id'))
-                <a href="{{ route('notifications.index') }}" class="veyora-bell-link" aria-label="Open notification inbox" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>@if($notificationUnread > 0)<b class="veyora-bell-count">{{ $notificationUnread > 99 ? "99+" : $notificationUnread }}</b>@endif</a>
+                @include('notifications.dropdown', ['idSuffix' => 'desktop', 'unreadCount' => $notificationUnread])
             @endif
             <a href="{{ route('cart.index') }}" class="header-icon-link" aria-label="Shopping cart"><span class="header-icon">♧</span><span>Cart</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b></a>
             @if(session()->has('supabase.user.id'))
@@ -86,10 +86,15 @@
             <span></span><span></span><span></span>
         </button>
         <a href="{{ route('home') }}" class="mobile-brand" aria-label="Veyora Market home"><img src="{{ asset('images/veyora-market-logo.png') }}" alt="Veyora Market" width="1774" height="887"></a>
-        <a href="{{ route('cart.index') }}" class="mobile-cart-trigger" aria-label="Shopping bag">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
-            <span>Bag</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b>
-        </a>
+        <div class="mobile-header-actions">
+            @if(session()->has('supabase.user.id'))
+                @include('notifications.dropdown', ['idSuffix' => 'mobile', 'unreadCount' => $notificationUnread])
+            @endif
+            <a href="{{ route('cart.index') }}" class="mobile-cart-trigger" aria-label="Shopping bag">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 9V6a3 3 0 0 1 6 0v3"/></svg>
+                <span>Bag</span><b>{{ array_sum(array_column(session('cart', []), 'quantity')) }}</b>
+            </a>
+        </div>
     </div>
     <form action="{{ route('products.index') }}" method="GET" class="mobile-search">
         <span aria-hidden="true">⌕</span><input name="q" value="{{ request('q') }}" placeholder="Search products, categories and finds"><button aria-label="Search">↗</button>
@@ -115,7 +120,7 @@
         <a href="{{ route('products.index',['origin'=>'Nigeria']) }}"><span>✳</span> Made in Nigeria</a>
         <a href="{{ route('products.index',['origin'=>'international']) }}"><span>◎</span> Global finds</a>
         @if(session()->has('supabase.user.id'))
-            <a href="{{ route('notifications.index') }}"><span>♧</span> Notifications @if($notificationUnread > 0)<b class="mobile-drawer-count">{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b>@endif</a>
+            <a href="{{ route('notifications.index') }}"><span>♧</span> Notifications <b class="mobile-drawer-count" data-notification-drawer-count @if($notificationUnread < 1) hidden @endif>{{ $notificationUnread > 99 ? '99+' : $notificationUnread }}</b></a>
             <a href="{{ route('account') }}"><span>◉</span> My account</a>
             <a href="{{ route('account') }}#orders"><span>▤</span> My orders</a>
             @if($role==='supplier')<a href="{{ route('supplier.dashboard') }}"><span>▦</span> Seller workspace</a>@endif

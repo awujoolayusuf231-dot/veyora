@@ -13,7 +13,7 @@ class NotificationService
     public function notify(string $userId, string $title, string $message, string $type = 'general', ?string $actionUrl = null, ?string $eventKey = null): void
     {
         if ($userId === '') return;
-        $type = in_array($type, ['general','order','payment','shipping','refund','supplier','system'], true) ? $type : 'general';
+        $type = in_array($type, ['general','order','payment','shipping','refund','supplier','subscription','system','message','product','review','account'], true) ? $type : 'general';
         try {
             $this->db->adminInsert('user_notifications', [
                 'user_id'=>$userId, 'title'=>mb_substr($title,0,180),
