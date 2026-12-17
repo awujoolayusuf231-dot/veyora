@@ -111,13 +111,13 @@ language plpgsql
 set search_path = public
 as $$
 begin
-    raise exception 'Verified order reviews cannot be edited or deleted.';
+    raise exception 'Verified order reviews cannot be edited.';
 end;
 $$;
 
 drop trigger if exists order_reviews_immutable on public.order_reviews;
 create trigger order_reviews_immutable
-before update or delete on public.order_reviews
+before update on public.order_reviews
 for each row execute function public.prevent_order_review_mutation();
 
 alter table public.order_reviews enable row level security;
