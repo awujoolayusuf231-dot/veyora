@@ -36,21 +36,14 @@
                         serviceWorkerParam: { scope: '/' }
                     });
                     window.veyoraOneSignal = OneSignal;
-                    window.veyoraOneSignalInitialized = true;
                     @if(session()->has('supabase.user.id'))
-                        try {
-                            await OneSignal.login(@json((string) session('supabase.user.id')));
-                            @if(session('supabase.user.email_confirmed_at') || session('supabase.user.confirmed_at'))
-                                @if(filter_var((string) session('supabase.user.email'), FILTER_VALIDATE_EMAIL))
-                                    OneSignal.User.addEmail(@json((string) session('supabase.user.email')));
-                                @endif
-                            @endif
-                        } catch (identityError) {
-                            console.warn('Veyora notification identity sync will retry on a later visit:', identityError);
-                        }
+                        await OneSignal.login(@json((string) session('supabase.user.id')));
                     @endif
+                    window.veyoraOneSignalInitialized = true;
+                    window.dispatchEvent(new Event('veyora:onesignal-ready'));
                 } catch (error) {
                     window.veyoraOneSignalInitialized = false;
+                    window.veyoraOneSignalLoadFailed = true;
                     console.error('Veyora notification service could not initialize:', error);
                 }
             });
@@ -203,15 +196,20 @@ document.addEventListener('DOMContentLoaded', function () {
                 Promise.resolve(permissionRequest).then(async () => {
                     if (Notification.permission === 'granted') {
                         await sdk.User.PushSubscription.optIn();
+                        for (let attempt = 0; attempt < 50 && sdk.User.PushSubscription.optedIn !== true; attempt++) {
+                            await new Promise(resolve => window.setTimeout(resolve, 100));
+                        }
+                        if (sdk.User.PushSubscription.optedIn !== true) throw new Error('OneSignal did not activate this browser subscription.');
                         const csrf = document.querySelector('meta[name="csrf-token"]')?.content || '';
                         const sync = await fetch(@json(route('notifications.push-permission')), {
                             method: 'POST',
                             credentials: 'same-origin',
                             headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf},
-                            body: JSON.stringify({granted:true})
+                            body: JSON.stringify({granted:true,opted_in:true})
                         });
-                        if (!sync.ok) throw new Error('Could not save browser permission.');
-                        finish('Browser permission and Veyora push subscription are enabled on this device.', true);
+                        const result = await sync.json().catch(() => ({}));
+                        if (!sync.ok || result.saved !== true) throw new Error('Could not confirm the browser permission and subscription.');
+                        finish('This browser is subscribed. Account push preferences are managed in Notification Centre.', true);
                     } else if (Notification.permission === 'denied') finish('Notifications were blocked. Enable them in browser site settings.', false);
                     else finish('No permission was granted. You can try again whenever you are ready.', false);
                 }).catch((error) => {

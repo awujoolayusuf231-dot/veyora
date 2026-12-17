@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Http\Middleware\EnsureSupabaseAuthenticated;
+use App\Services\NotificationService;
 use App\Services\SupabaseData;
 use Mockery;
 use RuntimeException;
@@ -65,6 +66,31 @@ class NotificationControllerTest extends TestCase
         $response->assertStatus(503)
             ->assertJsonPath('success', false)
             ->assertJsonPath('message', 'Notifications could not be loaded. Please try again.');
+    }
+
+    public function test_notification_summary_keeps_recent_rows_when_the_unread_count_fails(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('select')->once()->andReturn([[
+            'id' => 'bcff83e0-91a6-42c0-948b-a2f7b447612b',
+            'title' => 'Payment confirmed',
+            'message' => 'Your order is paid.',
+            'type' => 'payment',
+            'action_url' => '/account',
+            'is_read' => false,
+            'created_at' => now()->toIso8601String(),
+        ]]);
+        $db->shouldReceive('count')->once()->andThrow(new RuntimeException('count unavailable'));
+        $this->app->instance(SupabaseData::class, $db);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->authenticatedSession())
+            ->getJson(route('notifications.summary'));
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('unread_count', null)
+            ->assertJsonPath('notifications.0.title', 'Payment confirmed');
     }
 
     public function test_notification_history_filters_by_read_state_and_paginates(): void
@@ -160,6 +186,113 @@ class NotificationControllerTest extends TestCase
         $response->assertOk()
             ->assertSee('nc-empty-state', false)
             ->assertSee("You're all caught up.");
+    }
+
+    public function test_notification_history_keeps_rows_visible_when_count_queries_fail(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('select')
+            ->once()
+            ->with('user_notifications', Mockery::type('array'), self::TOKEN)
+            ->andReturn([[
+                'id' => 'bcff83e0-91a6-42c0-948b-a2f7b447612b',
+                'title' => 'Order is being prepared',
+                'message' => 'Your order is in progress.',
+                'type' => 'order',
+                'action_url' => '/account',
+                'is_read' => false,
+                'created_at' => now()->toIso8601String(),
+            ]]);
+        $db->shouldReceive('count')->once()->andThrow(new RuntimeException('count unavailable'));
+        $db->shouldReceive('select')
+            ->once()
+            ->with('user_notification_preferences', Mockery::type('array'), self::TOKEN)
+            ->andReturn([]);
+        $this->app->instance(SupabaseData::class, $db);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->authenticatedSession())
+            ->get(route('notifications.index'));
+
+        $response->assertOk()
+            ->assertViewHas('loadError', null)
+            ->assertViewHas('countsError')
+            ->assertSee('Order is being prepared')
+            ->assertSee('Notification counts are temporarily unavailable.')
+            ->assertDontSee('Notifications unavailable');
+    }
+
+    public function test_notification_test_confirms_in_app_visibility_with_the_current_user_token(): void
+    {
+        $eventKey = 'notification-test:buyer-1:test-event';
+        $notifications = Mockery::mock(NotificationService::class);
+        $notifications->shouldReceive('sendTest')
+            ->once()
+            ->with(self::USER_ID)
+            ->andReturn([
+                'event_key' => $eventKey,
+                'channels' => [
+                    'in_app' => ['status' => 'created', 'message' => 'Saved.'],
+                    'push' => ['status' => 'disabled', 'message' => 'Preference is disabled.'],
+                    'email' => ['status' => 'disabled', 'message' => 'Preference is disabled.'],
+                ],
+            ]);
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('select')
+            ->once()
+            ->with('user_notifications', Mockery::on(fn (array $query) => ($query['user_id'] ?? null) === 'eq.'.self::USER_ID
+                && ($query['event_key'] ?? null) === 'eq.'.$eventKey), self::TOKEN)
+            ->andReturn([['id' => 'bcff83e0-91a6-42c0-948b-a2f7b447612b']]);
+        $this->app->instance(NotificationService::class, $notifications);
+        $this->app->instance(SupabaseData::class, $db);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->authenticatedSession())
+            ->postJson(route('notifications.test'));
+
+        $response->assertOk()
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('channels.in_app.status', 'verified')
+            ->assertJsonPath('channels.push.status', 'disabled')
+            ->assertJsonPath('channels.email.status', 'disabled');
+    }
+
+    public function test_push_confirmation_requires_permission_and_an_active_subscription(): void
+    {
+        $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->authenticatedSession())
+            ->postJson(route('notifications.push-permission'), ['granted' => true, 'opted_in' => false])
+            ->assertStatus(422)
+            ->assertJsonPath('saved', false)
+            ->assertSessionMissing('veyora_push_subscription_confirmed');
+
+        $this->withSession($this->authenticatedSession())
+            ->postJson(route('notifications.push-permission'), ['granted' => true, 'opted_in' => true])
+            ->assertOk()
+            ->assertJsonPath('saved', true)
+            ->assertSessionHas('veyora_push_subscription_confirmed', true);
+    }
+
+    public function test_push_preference_cannot_be_enabled_without_confirmed_browser_subscription(): void
+    {
+        $db = Mockery::mock(SupabaseData::class);
+        $db->shouldReceive('select')
+            ->once()
+            ->with('user_notification_preferences', Mockery::type('array'), self::TOKEN)
+            ->andReturn([]);
+        $db->shouldNotReceive('insert');
+        $db->shouldNotReceive('update');
+        $this->app->instance(SupabaseData::class, $db);
+
+        $response = $this->withoutMiddleware(EnsureSupabaseAuthenticated::class)
+            ->withSession($this->authenticatedSession())
+            ->post(route('notifications.preferences'), [
+                'push_enabled' => '1',
+                'push_permission_confirmed' => '1',
+            ]);
+
+        $response->assertRedirect()
+            ->assertSessionHasErrors('push_enabled');
     }
 
     public function test_opening_a_notification_marks_it_read_and_redirects_to_its_internal_destination(): void
