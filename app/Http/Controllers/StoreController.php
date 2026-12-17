@@ -123,7 +123,7 @@ class StoreController extends Controller
             'shipping_fee_ngn'=>(float)($product['shipping_fee_ngn'] ?? 0),
         ];
         session(['cart'=>$cart]);
-        session()->forget(['checkout.shipping_quote','checkout.shipping_details']);
+        session()->forget(['checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
         return redirect()->route('cart.index')->with('status','Added to your cart.');
     }
 
@@ -144,7 +144,7 @@ class StoreController extends Controller
             if ($quantity === 0) unset($cart[$id]); else $cart[$id]['quantity']=$quantity;
         }
         session(['cart'=>$cart]);
-        session()->forget(['checkout.shipping_quote','checkout.shipping_details']);
+        session()->forget(['checkout.shipping_quote','checkout.shipping_details','checkout.checkout_token']);
         return back()->with('status','Cart updated. Recalculate shipping before checkout.');
     }
 
